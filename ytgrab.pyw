@@ -33,7 +33,7 @@ from pathlib import Path
 from string import Template
 
 APP_NAME = "YTGrab"
-APP_VERSION = "4.0"
+APP_VERSION = "4.0.1"
 API_PORTS = range(8787, 8792)
 FFMPEG_URL = (
     "https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/"
@@ -7629,12 +7629,14 @@ APP_ROOT = Path(__file__).resolve().parent
 
 
 def git_run(*args: str, timeout: int = 90) -> tuple[int, str]:
-    """git in the app folder — never asks for a password on its own (a
-    missing GitHub login shows up as an error instead of a hung prompt)."""
+    """git in the app folder — never asks for a password in a terminal (a
+    missing GitHub login shows up as an error instead of a hung prompt).
+    Git's credential manager still uses the login it has stored; telling it
+    'never interactive' would make it refuse even that."""
     git = shutil.which("git")
     if not git:
         return 127, "git isn't installed"
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
     try:
         r = subprocess.run([git, *args], cwd=str(APP_ROOT), capture_output=True, text=True,
                            timeout=timeout, env=env,
