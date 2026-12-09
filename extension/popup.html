@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <!-- the billboard: the video's thumbnail melting into the top — or, with
+       nothing to show, the prism -->
+  <div class="billboard" id="billboard" aria-hidden="true">
+    <img id="bbImg" alt="">
+    <canvas id="prism"></canvas>
+  </div>
+
+  <header class="bar">
+    <div class="brand">
+      <div class="logo"><img src="icons/32.png" alt=""></div>
+      <div class="name">YTGrab</div>
+    </div>
+    <div class="sub" id="folder" title="">connecting…</div>
+    <button class="icon" id="openFolder" title="Open the download folder" aria-label="Open the download folder">
+      <svg viewBox="0 0 20 20"><path d="M3 6h5l1.5 1.6H17V15H3z"/></svg>
+    </button>
+    <button class="icon" id="openApp" title="Show YTGrab" aria-label="Show YTGrab">
+      <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12"/><path d="M3 8h14"/></svg>
+    </button>
+    <div class="dot" id="dot" title="Connection to YTGrab"></div>
+  </header>
+
+  <!-- app not reachable -->
+  <section id="offline" class="pane card hidden">
+    <div class="big">YTGrab isn't running</div>
+    <p>Start YTGrab on your PC — it lives in the system tray — then try again.</p>
+    <button class="primary" id="retry">Try again</button>
+  </section>
+
+  <!-- needs pairing -->
+  <section id="pair" class="pane card hidden">
+    <div class="big">One-time setup</div>
+    <p>In YTGrab open <b>Settings</b> → <b>Pair with extension</b>, then press
+       Connect here within 90 seconds.</p>
+    <button class="primary" id="connect">Connect</button>
+    <p class="err hidden" id="pairErr"></p>
+  </section>
+
+  <!-- normal -->
+  <section id="main" class="pane hidden">
+    <div class="hero">
+      <div class="eyebrow" id="phost"></div>
+      <div id="ptitle">—</div>
+    </div>
+
+    <div class="card sources">
+      <div class="label"><span>What to grab</span><span class="scan" id="scanNote">looking…</span></div>
+      <div id="srcList" class="srclist" role="radiogroup"></div>
+      <div class="note hidden" id="srcNote"></div>
+    </div>
+
+    <input id="url" class="field" type="text" spellcheck="false" placeholder="…or paste any link">
+
+    <div class="row">
+      <div class="selectwrap"><select id="format" aria-label="Format"></select></div>
+      <label class="check" title="Every video in the playlist / post, not just this one">
+        <input type="checkbox" id="playlist"><span>All files</span>
+      </label>
+    </div>
+
+    <div class="card login hidden" id="loginRow">
+      <label class="check" id="loginSwitch"><input type="checkbox" id="useLogin" aria-label="Bring my login"></label>
+      <span class="ltext" id="loginText">Bring my login for this site</span>
+      <button class="chip hidden" id="allow">Allow</button>
+    </div>
+
+    <button class="primary" id="go">Download</button>
+    <button class="secondary hidden" id="saveChrome"
+            title="Chrome downloads this file itself — for sites that only let a real browser in">Save with Chrome</button>
+    <div class="msg hidden" id="msg" role="status"></div>
+
+    <div class="jobs-head"><span class="h">Activity</span><button class="link" id="stop">Stop all</button></div>
+    <div id="jobs" class="jobs"></div>
+  </section>
+
+  <script src="scan.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

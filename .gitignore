@@ -1,0 +1,10 @@
+# the private Python environment Setup.bat / setup.sh makes
+.venv/
+__pycache__/
+*.pyc
+
+# local leftovers
+*.part
+*.ytdl
+.DS_Store
+Thumbs.db

@@ -1,0 +1,213 @@
+/* YTGrab popup — the same "Vivid" system as the app: a cinematic dark void,
+   near-white type at weight 400 (scale, not boldness, makes hierarchy),
+   square outlined controls with no fills, cool slate surfaces, and colour
+   only in the artwork: the page's thumbnail melting into the top, or a
+   prism of glass cubes splitting light. No shadows. */
+
+@font-face { font-family: "Inter"; src: url("fonts/Inter.ttf") format("truetype");
+             font-weight: 100 900; }
+
+:root {
+  --bone: #fffdf9; --obsidian: #101010; --veil: #495764; --ash: #403f3f; --fog: #8597a9;
+  --card: rgba(73, 87, 100, .42); --card-hi: rgba(73, 87, 100, .58);
+  --field: rgba(16, 16, 16, .6); --hover: rgba(255, 253, 249, .08); --track: #3a3a3a;
+  --faint: #56616c;
+  --ease: cubic-bezier(.52, .01, 0, 1);
+  --ui: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { background: var(--obsidian); }
+body {
+  width: 392px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  min-height: 200px;
+  position: relative;
+  overflow-x: hidden;
+  color: var(--bone);
+  font: 400 13px/1.45 var(--ui);
+  letter-spacing: .01em;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+.hidden { display: none !important; }
+b { font-weight: 600; }
+
+/* ------------------------------------------------------------- the billboard */
+.billboard {
+  position: absolute; top: 0; right: 0; width: 86%; height: 250px;
+  z-index: 0; pointer-events: none;
+}
+.billboard img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%;
+  filter: blur(5px) brightness(.72) saturate(1.1);
+  transform: scale(1.06); opacity: 0;
+  transition: opacity .9s var(--ease), transform 1.2s var(--ease);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.3) 30%, #000 72%),
+                      linear-gradient(to bottom, #000 25%, rgba(0,0,0,.35) 70%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.billboard.on img { opacity: 1; transform: scale(1.02); }
+.billboard canvas { position: absolute; right: 6px; top: 46px; width: 180px; height: 124px;
+  transition: opacity .9s var(--ease); }
+.billboard.on canvas { opacity: 0; }
+
+header, .pane { position: relative; z-index: 1; }
+
+/* ------------------------------------------------------------------- header */
+.bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 0 10px; margin-bottom: 4px; border-bottom: 1px solid var(--ash);
+}
+.brand { display: flex; align-items: center; gap: 8px; }
+.logo { width: 26px; height: 26px; border-radius: 5px; overflow: hidden; flex: none; }
+.logo img { width: 26px; height: 26px; display: block; }
+.name { font-size: 18px; letter-spacing: -.01em; }
+.sub {
+  flex: 1; min-width: 0; color: var(--fog); font-size: 11px; text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+button.icon {
+  width: 30px; height: 30px; flex: none; border: none; border-radius: 0;
+  background: transparent; color: var(--bone); display: grid; place-items: center; cursor: pointer;
+}
+button.icon:hover { background: var(--hover); }
+button.icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; margin: 0 4px; }
+.dot.on { background: var(--bone); }
+.dot.off { background: var(--ash); outline: 1px solid var(--fog); }
+.dot.warn { background: transparent; outline: 1px solid var(--bone); }
+
+/* -------------------------------------------------------------------- panes */
+.pane > * + * { margin-top: 10px; }
+.card { background: var(--card); border-radius: 15px; padding: 14px 16px; }
+.pane.card { padding: 22px 20px; margin-top: 12px; }
+.pane p { color: var(--fog); margin: 8px 0 16px; font-size: 13px; }
+.big { font-size: 33px; letter-spacing: -.01em; line-height: 1.1; }
+
+/* the page, big, over its own thumbnail */
+.hero { padding: 14px 2px 6px; min-height: 120px; display: flex; flex-direction: column; justify-content: flex-end; }
+.eyebrow { font-size: 11px; letter-spacing: .02em; text-transform: uppercase; color: var(--fog); margin-bottom: 6px; }
+#ptitle {
+  font-size: 26px; letter-spacing: -.01em; line-height: 1.12; max-width: 330px;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ sources */
+.label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;
+  font-size: 11px; letter-spacing: .02em; text-transform: uppercase; color: var(--fog); }
+.scan { letter-spacing: 0; text-transform: none; color: var(--faint); }
+.srclist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 214px; overflow-y: auto; }
+.src {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 5px; cursor: pointer;
+  border: 1px solid transparent; transition: border-color .5s var(--ease);
+}
+.src:hover { background: var(--hover); }
+.src.on { border-color: var(--bone); }
+.radio { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--fog); flex: none; position: relative; }
+.src.on .radio { border-color: var(--bone); }
+.src.on .radio::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--bone); }
+.st { flex: 1; min-width: 0; display: grid; }
+.st b { font-weight: 400; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st small { font-size: 11px; color: var(--fog); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag {
+  border: 1px solid var(--fog); color: var(--bone); border-radius: 9999px; padding: 1px 8px;
+  font-size: 10px; letter-spacing: .02em; flex: none;
+}
+.tag.auto { border-color: var(--bone); }
+.note { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--ash); border-radius: 5px;
+  color: var(--bone); font-size: 12px; }
+.note.lock { border-color: var(--bone); }
+
+/* ------------------------------------------------------------------- inputs */
+.field, select {
+  width: 100%; height: 42px; padding: 0 14px; border-radius: 0;
+  background: var(--field); color: var(--bone); border: 1px solid var(--ash);
+  font: 400 13px var(--ui); outline: none; transition: border-color .5s var(--ease);
+}
+.field::placeholder { color: var(--faint); }
+.field:hover, select:hover { border-color: var(--fog); }
+.field:focus, select:focus { border-color: var(--bone); }
+.row { display: flex; gap: 12px; align-items: center; }
+.selectwrap { position: relative; flex: 1; min-width: 0; }
+.selectwrap::after {
+  content: ""; position: absolute; right: 16px; top: 15px; width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.3px solid var(--bone); border-bottom: 1.3px solid var(--bone); transform: rotate(45deg);
+}
+select { appearance: none; padding-right: 38px; cursor: pointer; }
+select option { background: #181a1c; color: var(--bone); }
+
+/* square tick boxes */
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; flex: none; }
+.check input {
+  appearance: none; margin: 0; width: 16px; height: 16px; flex: none; cursor: pointer;
+  border: 1px solid var(--bone); background: transparent; position: relative;
+}
+.check input:checked { background: var(--bone); }
+.check input:checked::after {
+  content: ""; position: absolute; left: 4.5px; top: 1px; width: 4px; height: 8px;
+  border-right: 1.6px solid var(--obsidian); border-bottom: 1.6px solid var(--obsidian); transform: rotate(45deg);
+}
+.check input:focus-visible { outline: 1px solid var(--fog); outline-offset: 2px; }
+.check input:disabled { border-color: var(--ash); cursor: default; }
+.check:has(input:disabled) { color: var(--faint); cursor: default; }
+
+.login { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.ltext { flex: 1; min-width: 0; color: var(--fog); font-size: 12px; line-height: 1.35; }
+.login.on .ltext { color: var(--bone); }
+
+/* ------------------------------------------------------------------ buttons */
+/* square and outlined; hovering inverts — there is no filled call to action */
+button { font: 400 12px var(--ui); letter-spacing: .02em; text-transform: uppercase; cursor: pointer; color: inherit; }
+.primary {
+  width: 100%; height: 48px; border: 1px solid var(--bone); border-radius: 0;
+  background: transparent; color: var(--bone); font-size: 13px;
+  transition: background .5s var(--ease), color .5s var(--ease);
+}
+.primary:hover { background: var(--bone); color: var(--obsidian); }
+.primary:disabled { border-color: var(--ash); color: var(--faint); background: transparent; cursor: default; }
+.primary:focus-visible { outline: 1px solid var(--fog); outline-offset: 3px; }
+.secondary {
+  width: 100%; height: 38px; border: 1px solid var(--ash); border-radius: 0; margin-top: -4px;
+  background: transparent; color: var(--fog); font-size: 12px;
+  transition: border-color .5s var(--ease), color .5s var(--ease);
+}
+.secondary:hover { border-color: var(--bone); color: var(--bone); }
+.chip { border: 1px solid var(--bone); background: transparent; border-radius: 5px; padding: 5px 12px; flex: none; }
+.chip:hover { background: var(--bone); color: var(--obsidian); }
+.link { border: none; background: none; color: var(--fog); padding: 4px 6px; transition: color .5s var(--ease); }
+.link:hover { color: var(--bone); }
+
+.msg { text-align: center; font-size: 12px; color: var(--bone); }
+.msg.bad { color: var(--fog); }
+.err { color: var(--fog); font-size: 12px; }
+
+/* ----------------------------------------------------------------- activity */
+.jobs-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; padding: 0 2px; }
+.jobs-head .h { font-size: 22px; letter-spacing: -.01em; }
+.jobs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 260px; overflow-y: auto; overflow-x: hidden; }
+.jobs::-webkit-scrollbar, .srclist::-webkit-scrollbar { width: 5px; }
+.jobs::-webkit-scrollbar-thumb, .srclist::-webkit-scrollbar-thumb { background: var(--ash); }
+.job { display: flex; gap: 10px; align-items: center; background: var(--card); border-radius: 15px; padding: 8px; }
+.job .jt { width: 64px; height: 36px; border-radius: 5px; overflow: hidden; flex: none; background: #000; }
+.job .jt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.job .jb { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.job .top { display: flex; gap: 8px; align-items: baseline; }
+.job .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job .pct { font-size: 15px; letter-spacing: -.01em; flex: none; }
+.job .s { color: var(--fog); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job.done .s, .job.error .s { color: var(--bone); }
+.job .x { width: 28px; height: 28px; border: none; background: transparent; flex: none;
+  color: var(--fog); font-size: 16px; text-transform: none; }
+.job .x:hover { background: var(--hover); color: var(--bone); }
+.bar2 { height: 2px; background: var(--track); overflow: hidden; }
+.bar2 > i { display: block; height: 100%; background: var(--bone); transition: width .5s var(--ease); }
+.job.error .bar2 > i { background: var(--fog); }
+.empty { color: var(--fog); text-align: center; padding: 16px 0 8px; font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .billboard img, .billboard canvas, .bar2 > i, .primary, .field, .src, .link { transition: none; }
+}

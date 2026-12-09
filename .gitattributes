@@ -1,0 +1,6 @@
+* text=auto
+# scripts keep the line endings their system needs
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ttf binary
+*.png binary
