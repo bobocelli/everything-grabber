@@ -51,7 +51,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVGOTJGNUFCOTdCM0E5NkMKUldSc3FiT1hxL1dTWHlLK1NrczQydVB0L1VpRm41NUpRU3gyZVRSZWdNRHgwWDFFa0FMekN1d2oK",
       "endpoints": [
-        "https://github.com/bobocelli/everything-grabber/releases/latest/download/latest.json"
+        "https://github.com/bobocelli/omnigrab/releases/latest/download/latest.json"
       ]
     }
   }

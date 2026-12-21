@@ -2,7 +2,7 @@
 
 Personal native desktop downloader (**Windows** + **macOS Universal**) built with **Tauri v2** (Rust backend + Vanilla TypeScript / Vite frontend + `pnpm`), plus a companion Manifest V3 Chromium browser extension.
 
-- **Repo**: `https://github.com/bobocelli/everything-grabber` (public, main branch `main`)
+- **Repo**: `https://github.com/bobocelli/omnigrab` (public, main branch `main`)
 - **Local workspace (Windows)**: `D:\YTGrab`
 - **Design system**: Liquid Glass Light Mode + Sculpted One Dark Pro Dark Mode, Fluent Blue accent (`#0067C0` / `#58AEF5`), bilingual **Italian (`it`) / English (`en`)**.
 

@@ -21,7 +21,7 @@ Built with **Tauri v2** (Rust + TypeScript), OmniGrab supports **1,800+ sites** 
 
 ## Install
 
-Download the latest native installer from [GitHub Releases](https://github.com/bobocelli/everything-grabber/releases/latest):
+Download the latest native installer from [GitHub Releases](https://github.com/bobocelli/omnigrab/releases/latest):
 
 ### Windows
 1. Download the `*-setup.exe` (or `.msi`) installer.
