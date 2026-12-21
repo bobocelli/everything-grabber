@@ -22,6 +22,7 @@ export interface Messages {
     clearBtn: string;
     clipboardFound: string;
     clipboardUse: string;
+    clipboardGrab: string;
     clipboardDismiss: string;
     modeVideo: string;
     modeAudio: string;
@@ -88,6 +89,10 @@ export interface Messages {
     logs: string;
     copyLogs: string;
     logsCopied: string;
+    copyLink: string;
+    linkCopied: string;
+    copyError: string;
+    errorCopied: string;
     noLogs: string;
     filesProgress: (done: number, total: number) => string;
     filesSaved: (n: number) => string;
@@ -189,9 +194,11 @@ export interface Messages {
     cookies: string;
     cookiesHint: string;
     cookiesNone: string;
+    advancedGroup: string;
     groupEngines: string;
     enginesHint: string;
     refreshEngines: string;
+    updateAllEngines: string;
     engineRequired: string;
     engineOptional: string;
     engineMissing: string;

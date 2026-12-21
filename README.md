@@ -66,13 +66,13 @@ The unpacked Manifest V3 extension in `extension/` only talks to YTGrab on your 
 
 ## Using the App
 
-- **Home**: paste one or more links (or drop a link anywhere on the window; clipboard URLs are auto-detected on focus), choose format and playlist mode, and hit **Download** (`Enter`). The live status card shows active progress or your latest result.
-- **Queue**: glass cards with real-time speed/progress, Stop, Retry, Remove, Open Folder, and an expandable log drawer. The queue is persisted to `queue.json` (cookies are never written to disk) and interrupted jobs are recovered on restart.
+- **Home**: paste one or more links (or drop a link or `.txt` list anywhere on the grab card; clipboard URLs are auto-detected on focus with a 1-click **Download now** button), pick Video / Audio / Images and quality, and hit **Download** (`Enter`). The window title shows live progress while downloads run.
+- **Queue**: glass cards with real-time speed/progress, Stop, Retry, Remove, Open Folder (or **double-click** any completed card), **Copy link**, **Copy error**, and an expandable log drawer. The queue is persisted to `queue.json` (cookies are never written to disk) and interrupted jobs are recovered on restart.
 - **Picker Modal**: opens automatically for multi-item links (playlists, albums, Mega folders, profiles, galleries). Switch between **Grid** (great for images) and **List** views, filter by **Videos / Images / GIFs / Files**, search by name, and sort by size or duration.
-- **Profile & Stats**: tracks files saved, day streak, total GB saved, weekly activity chart, top sites, and **Gemstones** — fully compatible with existing v4 `stats.json` files.
-- **Settings**: download folder, language (`IT` / `EN`), theme (`Auto` / `Light` / `Dark`), Turbo (`aria2c`) & parallel job count, engine manager, extension pairing, tray & autostart, and leftover `.part` / `.aria2` cleanup.
+- **Stats**: clean local-only overview of files saved, day streak, total GB saved, media breakdown, 7-day activity chart, and top sites — loaded lazily and compatible with existing v4 `stats.json` files.
+- **Settings**: download folder, language (`IT` / `EN`), theme (`Auto` / `Light` / `Dark`), Turbo (`aria2c`) & parallel job count, collapsible **Advanced** options (`YouTube client` & `Browser cookies`), one-click engine manager (**Update all** / per-engine), extension pairing, tray & autostart, and leftover `.part` / `.aria2` cleanup.
 
-**Keyboard shortcuts:** `Ctrl+1` / `Cmd+1` Home · `Ctrl+2` Queue · `Ctrl+3` Profile · `Ctrl+4` Settings · `Enter` Grab link.
+**Keyboard shortcuts:** `Ctrl/Cmd+1..4` switch views (Grab / Queue / Stats / Settings) · `Ctrl/Cmd+L` focus URL box · `Ctrl/Cmd+Shift+V` paste & download immediately · `Enter` download · `Esc` close picker or clear URL box.
 
 **Folder & duplicate rules:**
 - A single video/file lands directly in your download folder.

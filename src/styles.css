@@ -2099,6 +2099,44 @@ dialog.picker-dialog::backdrop {
   }
 }
 
+/* Collapsible Advanced Settings & Job Card double-click hint */
+.settings-advanced {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
+.settings-advanced-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 6px 2px;
+  list-style: none;
+  user-select: none;
+}
+
+.settings-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-advanced-summary:hover {
+  color: var(--text-primary);
+}
+
+.settings-advanced-body {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.job-card[data-dbl-open] {
+  cursor: pointer;
+}
+
 /* ==========================================================================
    Reduced Motion (MO10 compliance)
    ========================================================================== */

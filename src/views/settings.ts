@@ -246,25 +246,30 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
           </div>
         </div>
 
-        <div class="setting-row">
-          <div class="setting-info">
-            <label for="set-yt-client" class="setting-label">${escapeHtml(t.settings.ytClient)}</label>
-            <span class="setting-hint">${escapeHtml(t.settings.ytClientHint)}</span>
-          </div>
-          <div class="setting-control">
-            <select id="set-yt-client" class="select-input">${ytClientOptions}</select>
-          </div>
-        </div>
+        <details class="settings-advanced">
+          <summary class="settings-advanced-summary">${icons.sliders(13)} ${escapeHtml(t.settings.advancedGroup)}</summary>
+          <div class="settings-advanced-body">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-yt-client" class="setting-label">${escapeHtml(t.settings.ytClient)}</label>
+                <span class="setting-hint">${escapeHtml(t.settings.ytClientHint)}</span>
+              </div>
+              <div class="setting-control">
+                <select id="set-yt-client" class="select-input">${ytClientOptions}</select>
+              </div>
+            </div>
 
-        <div class="setting-row">
-          <div class="setting-info">
-            <label for="set-cookies" class="setting-label">${escapeHtml(t.settings.cookies)}</label>
-            <span class="setting-hint">${escapeHtml(t.settings.cookiesHint)}</span>
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-cookies" class="setting-label">${escapeHtml(t.settings.cookies)}</label>
+                <span class="setting-hint">${escapeHtml(t.settings.cookiesHint)}</span>
+              </div>
+              <div class="setting-control">
+                <select id="set-cookies" class="select-input">${cookieOptions}</select>
+              </div>
+            </div>
           </div>
-          <div class="setting-control">
-            <select id="set-cookies" class="select-input">${cookieOptions}</select>
-          </div>
-        </div>
+        </details>
       </div>
     </div>
 
@@ -274,7 +279,10 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
           <h2 class="eyebrow">${escapeHtml(t.settings.groupEngines)}</h2>
           <p class="setting-hint" style="margin:3px 0 0;">${escapeHtml(t.settings.enginesHint)}</p>
         </div>
-        <button type="button" class="btn-subtle" id="set-refresh-engines">${icons.retry(13)} ${escapeHtml(t.settings.refreshEngines)}</button>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-subtle" id="set-update-all-engines">${icons.download(13)} ${escapeHtml(t.settings.updateAllEngines)}</button>
+          <button type="button" class="btn-subtle" id="set-refresh-engines">${icons.retry(13)} ${escapeHtml(t.settings.refreshEngines)}</button>
+        </div>
       </div>
       <div class="card settings-card">${enginesHtml}</div>
     </div>

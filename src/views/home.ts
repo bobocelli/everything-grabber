@@ -15,63 +15,25 @@ export interface HomeViewState {
   installingMissing: boolean;
 }
 
-export function renderHomeView(state: HomeViewState, t: Messages): string {
-  const urls = extractUrls(state.urlText);
-  const currentMode = modeForFormat(state.config.format);
-  const missingRequired = state.engines.filter((e) => e.required && !e.available);
-
-  const missingBanner =
-    missingRequired.length > 0
-      ? `<div class="accent-panel warn" role="status">
-           <div>
-             <strong>${escapeHtml(t.home.missingEnginesTitle)}</strong>
-             <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
-               ${escapeHtml(t.home.missingEnginesBody(missingRequired.map((e) => e.name).join(", ")))}
-             </div>
-           </div>
-           <button type="button" class="btn-fluent-primary" id="btn-install-missing" ${state.installingMissing ? "disabled" : ""}>
-             ${icons.download(15)} ${escapeHtml(t.home.installEnginesBtn)}
-           </button>
-         </div>`
-      : "";
-
-  const clipboardBanner =
-    state.clipboardSuggestion && !state.urlText.includes(state.clipboardSuggestion)
-      ? `<div class="clipboard-banner">
-           <div class="clipboard-banner-url">
-             ${icons.clipboard(14)}
-             <span>${escapeHtml(t.home.clipboardFound)}:</span>
-             <code title="${escapeHtml(state.clipboardSuggestion)}">${escapeHtml(state.clipboardSuggestion)}</code>
-           </div>
-           <div style="display:flex;gap:6px;flex-shrink:0;">
-             <button type="button" class="btn-subtle active" id="btn-use-clipboard">${escapeHtml(t.home.clipboardUse)}</button>
-             <button type="button" class="btn-icon" id="btn-dismiss-clipboard" aria-label="${escapeHtml(t.home.clipboardDismiss)}">${icons.x(14)}</button>
-           </div>
-         </div>`
-      : "";
-
-  let routeHintsHtml = `<span>${escapeHtml(t.home.dropHint)}</span>`;
+export function renderHomeRouteHints(urlText: string, t: Messages): string {
+  const urls = extractUrls(urlText);
   if (urls.length === 1) {
     const hint = guessRouteHint(urls[0]);
     const label = t.routes[hint.route] ?? hint.route;
-    routeHintsHtml = `<div class="route-pills">
+    return `<div class="route-pills">
       <span class="badge running">${icons.link(11)} ${escapeHtml(label)}</span>
       ${hint.host ? `<span class="badge mono">${escapeHtml(hint.host)}</span>` : ""}
     </div>`;
-  } else if (urls.length > 1) {
-    routeHintsHtml = `<div class="route-pills">
+  }
+  if (urls.length > 1) {
+    return `<div class="route-pills">
       <span class="badge running tabular">${icons.link(11)} ${escapeHtml(t.home.multiUrlCount(urls.length))}</span>
     </div>`;
   }
+  return `<span>${escapeHtml(t.home.dropHint)}</span>`;
+}
 
-  const formatOptions = state.formats
-    .map((f) => {
-      const label = t.formats[f] ?? f;
-      const sel = f === state.config.format ? "selected" : "";
-      return `<option value="${escapeHtml(f)}" ${sel}>${escapeHtml(label)}</option>`;
-    })
-    .join("");
-
+export function renderHomeLiveRegion(state: HomeViewState, t: Messages): string {
   const activeJobs = state.jobs.filter((j) => j.state === "running" || j.state === "queued");
   const recentDone = state.jobs
     .filter((j) => j.state === "done" || j.state === "error")
@@ -113,6 +75,71 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
          </div>`
       : "";
 
+  return `
+    <div class="section-header">
+      <h2 class="section-title">
+        ${escapeHtml(t.home.liveSection)}
+        ${activeJobs.length > 0 ? `<span class="badge running tabular">${activeJobs.length}</span>` : ""}
+      </h2>
+      ${
+        state.jobs.length > 0
+          ? `<button type="button" class="btn-subtle" data-nav="queue">${escapeHtml(t.home.viewAllQueue)}</button>`
+          : ""
+      }
+    </div>
+    ${liveHtml}
+    ${recentHtml}
+  `;
+}
+
+export function renderHomeView(state: HomeViewState, t: Messages): string {
+  const urls = extractUrls(state.urlText);
+  const currentMode = modeForFormat(state.config.format);
+  const missingRequired = state.engines.filter((e) => e.required && !e.available);
+
+  const missingBanner =
+    missingRequired.length > 0
+      ? `<div class="accent-panel warn" role="status">
+           <div>
+             <strong>${escapeHtml(t.home.missingEnginesTitle)}</strong>
+             <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+               ${escapeHtml(t.home.missingEnginesBody(missingRequired.map((e) => e.name).join(", ")))}
+             </div>
+           </div>
+           <button type="button" class="btn-fluent-primary" id="btn-install-missing" ${state.installingMissing ? "disabled" : ""}>
+             ${icons.download(15)} ${escapeHtml(t.home.installEnginesBtn)}
+           </button>
+         </div>`
+      : "";
+
+  const clipboardBanner =
+    state.clipboardSuggestion && !state.urlText.includes(state.clipboardSuggestion)
+      ? `<div class="clipboard-banner">
+           <div class="clipboard-banner-url">
+             ${icons.clipboard(14)}
+             <span>${escapeHtml(t.home.clipboardFound)}:</span>
+             <code title="${escapeHtml(state.clipboardSuggestion)}">${escapeHtml(state.clipboardSuggestion)}</code>
+           </div>
+           <div style="display:flex;gap:6px;flex-shrink:0;">
+             <button type="button" class="btn-subtle active" id="btn-grab-clipboard">${icons.download(13)} ${escapeHtml(t.home.clipboardGrab)}</button>
+             <button type="button" class="btn-subtle" id="btn-use-clipboard">${escapeHtml(t.home.clipboardUse)}</button>
+             <button type="button" class="btn-icon" id="btn-dismiss-clipboard" aria-label="${escapeHtml(t.home.clipboardDismiss)}">${icons.x(14)}</button>
+           </div>
+         </div>`
+      : "";
+
+  const routeHintsHtml = renderHomeRouteHints(state.urlText, t);
+
+  const modeFormats = state.formats.filter((f) => modeForFormat(f) === currentMode);
+  const formatOptions = (modeFormats.length > 0 ? modeFormats : state.formats)
+    .map((f) => {
+      const label = t.formats[f] ?? f;
+      const sel = f === state.config.format ? "selected" : "";
+      return `<option value="${escapeHtml(f)}" ${sel}>${escapeHtml(label)}</option>`;
+    })
+    .join("");
+  const showFormatSelect = modeFormats.length > 1;
+
   const canPick = urls.length === 1;
   const grabLabel = urls.length > 1 ? t.home.grabCount(urls.length) : t.home.grabNow;
 
@@ -127,11 +154,7 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
           <label for="url-input" class="eyebrow">${escapeHtml(t.home.urlLabel)}</label>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn-subtle" id="btn-paste-url">${icons.clipboard(13)} ${escapeHtml(t.home.pasteBtn)}</button>
-            ${
-              state.urlText.trim()
-                ? `<button type="button" class="btn-subtle" id="btn-clear-url">${icons.x(13)} ${escapeHtml(t.home.clearBtn)}</button>`
-                : ""
-            }
+            <button type="button" class="btn-subtle" id="btn-clear-url" ${state.urlText.trim() ? "" : 'style="display:none;"'}>${icons.x(13)} ${escapeHtml(t.home.clearBtn)}</button>
           </div>
         </div>
         <textarea
@@ -141,7 +164,7 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
           placeholder="${escapeHtml(t.home.urlPlaceholder)}"
           spellcheck="false"
         >${escapeHtml(state.urlText)}</textarea>
-        <div class="url-meta-row">
+        <div class="url-meta-row" id="home-route-hints">
           ${routeHintsHtml}
         </div>
       </div>
@@ -159,10 +182,14 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
           </button>
         </div>
 
-        <label class="sr-only" for="home-format-select">${escapeHtml(t.home.presetLabel)}</label>
-        <select id="home-format-select" class="select-input">
-          ${formatOptions}
-        </select>
+        ${
+          showFormatSelect
+            ? `<label class="sr-only" for="home-format-select">${escapeHtml(t.home.presetLabel)}</label>
+               <select id="home-format-select" class="select-input">
+                 ${formatOptions}
+               </select>`
+            : ""
+        }
 
         <label class="toggle-chip" title="${escapeHtml(t.home.playlistHint)}">
           <input type="checkbox" id="home-playlist-toggle" ${state.config.playlist ? "checked" : ""} />
@@ -188,24 +215,14 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
             ${icons.grid(15)} ${escapeHtml(t.home.pickFilesBtn)}
           </button>
           <button type="button" class="btn-fluent-primary" id="btn-grab-now" ${urls.length > 0 ? "" : "disabled"}>
-            ${icons.download(15)} ${escapeHtml(grabLabel)}
+            ${icons.download(15)} <span id="btn-grab-label">${escapeHtml(grabLabel)}</span>
           </button>
         </div>
       </div>
     </section>
 
-    <div class="section-header">
-      <h2 class="section-title">
-        ${escapeHtml(t.home.liveSection)}
-        ${activeJobs.length > 0 ? `<span class="badge running tabular">${activeJobs.length}</span>` : ""}
-      </h2>
-      ${
-        state.jobs.length > 0
-          ? `<button type="button" class="btn-subtle" data-nav="queue">${escapeHtml(t.home.viewAllQueue)}</button>`
-          : ""
-      }
+    <div id="home-live-region">
+      ${renderHomeLiveRegion(state, t)}
     </div>
-    ${liveHtml}
-    ${recentHtml}
   `;
 }

@@ -135,6 +135,7 @@ pub struct EngineManager {
     bin_dir: PathBuf,
     config: Arc<ConfigStore>,
     active: Mutex<HashMap<String, ActiveInstall>>,
+    version_cache: Mutex<HashMap<String, (PathBuf, Option<String>)>>,
 }
 
 impl EngineManager {
@@ -145,6 +146,26 @@ impl EngineManager {
             bin_dir,
             config,
             active: Mutex::new(HashMap::new()),
+            version_cache: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn invalidate_version_cache(&self, id: &str) {
+        if let Ok(mut cache) = self.version_cache.lock() {
+            cache.remove(id);
+        }
+    }
+
+    fn cached_version(&self, id: &str, path: &Path) -> Option<Option<String>> {
+        self.version_cache
+            .lock()
+            .ok()
+            .and_then(|cache| cache.get(id).filter(|(p, _)| p == path).map(|(_, v)| v.clone()))
+    }
+
+    fn store_cached_version(&self, id: &str, path: PathBuf, version: Option<String>) {
+        if let Ok(mut cache) = self.version_cache.lock() {
+            cache.insert(id.to_string(), (path, version));
         }
     }
 
@@ -211,7 +232,9 @@ impl EngineManager {
         resolve_system_binary("ffprobe")
     }
 
-    pub fn list_statuses(&self) -> Vec<EngineStatus> {
+    /// Instant status check (< 1ms) without spawning any subprocesses.
+    /// Uses cached version strings when already probed.
+    pub fn list_statuses_fast(&self) -> Vec<EngineStatus> {
         ENGINE_SPECS
             .iter()
             .map(|spec| {
@@ -219,7 +242,7 @@ impl EngineManager {
                 let installing = self.is_installing(spec.id);
                 let (available, source, path, version) = match resolved {
                     Some(res) => {
-                        let ver = probe_version(&res.path, spec.version_args);
+                        let ver = self.cached_version(spec.id, &res.path).flatten();
                         (
                             true,
                             res.source.to_string(),
@@ -247,6 +270,76 @@ impl EngineManager {
             .collect()
     }
 
+    /// Probes engine versions in parallel, reusing cached versions unless `force_refresh` is true.
+    pub fn list_statuses_parallel(&self, force_refresh: bool) -> Vec<EngineStatus> {
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = ENGINE_SPECS
+                .iter()
+                .map(|spec| {
+                    scope.spawn(move || {
+                        let resolved = self.resolve(spec.id);
+                        let installing = self.is_installing(spec.id);
+                        let (available, source, path, version) = match resolved {
+                            Some(res) => {
+                                let ver = if !force_refresh {
+                                    if let Some(cached) = self.cached_version(spec.id, &res.path) {
+                                        cached
+                                    } else {
+                                        let probed = probe_version(&res.path, spec.version_args);
+                                        self.store_cached_version(
+                                            spec.id,
+                                            res.path.clone(),
+                                            probed.clone(),
+                                        );
+                                        probed
+                                    }
+                                } else {
+                                    let probed = probe_version(&res.path, spec.version_args);
+                                    self.store_cached_version(
+                                        spec.id,
+                                        res.path.clone(),
+                                        probed.clone(),
+                                    );
+                                    probed
+                                };
+                                (
+                                    true,
+                                    res.source.to_string(),
+                                    Some(res.path.to_string_lossy().to_string()),
+                                    ver,
+                                )
+                            }
+                            None => (false, "missing".to_string(), None, None),
+                        };
+                        let managed_exists = self.managed_binary_path(spec.binary).is_file();
+                        EngineStatus {
+                            id: spec.id.to_string(),
+                            name: spec.name.to_string(),
+                            description: spec.description.to_string(),
+                            required: spec.required,
+                            available,
+                            source,
+                            path,
+                            version,
+                            installing,
+                            can_auto_install: supports_auto_install(spec),
+                            can_uninstall: managed_exists,
+                        }
+                    })
+                })
+                .collect();
+
+            handles
+                .into_iter()
+                .filter_map(|h| h.join().ok())
+                .collect()
+        })
+    }
+
+    pub fn list_statuses(&self) -> Vec<EngineStatus> {
+        self.list_statuses_parallel(false)
+    }
+
     pub fn set_custom_path(&self, id: &str, path: Option<String>) -> Result<EngineStatus, String> {
         let spec = find_spec(id).ok_or_else(|| format!("Unknown engine: {id}"))?;
         let trimmed = path.unwrap_or_default().trim().to_string();
@@ -272,6 +365,7 @@ impl EngineManager {
             }
         })?;
 
+        self.invalidate_version_cache(id);
         self.list_statuses()
             .into_iter()
             .find(|s| s.id == id)
@@ -296,6 +390,7 @@ impl EngineManager {
             }
         }
 
+        self.invalidate_version_cache(id);
         self.list_statuses()
             .into_iter()
             .find(|s| s.id == id)

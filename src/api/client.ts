@@ -311,9 +311,20 @@ export const api = {
     return invoke<string[]>("get_formats");
   },
 
-  async listEngines(): Promise<EngineStatus[]> {
+  async listEngines(fast = false, force = false): Promise<EngineStatus[]> {
     if (!isTauriRuntime()) return mockEngines.map((e) => ({ ...e }));
-    return invoke<EngineStatus[]>("list_engines");
+    return invoke<EngineStatus[]>("list_engines", { fast, force });
+  },
+
+  async setWindowTitle(title: string): Promise<void> {
+    document.title = title;
+    if (!isTauriRuntime()) return;
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().setTitle(title);
+    } catch {
+      // ignore if window permission unavailable
+    }
   },
 
   async installEngine(engineId: string): Promise<EngineStatus> {

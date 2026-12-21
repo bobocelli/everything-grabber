@@ -5,7 +5,7 @@ import {
   type Messages,
 } from "../i18n";
 import type { StatsSnapshot } from "../types";
-import { gemSvg, icons } from "../ui/icons";
+import { icons } from "../ui/icons";
 import { escapeHtml } from "../ui/utils";
 
 export function renderProfileView(
@@ -46,7 +46,6 @@ export function renderProfileView(
 
   const maxWeek = Math.max(1, ...stats.week.map((d) => d.files));
   const maxHost = Math.max(1, ...stats.topHosts.map((h) => h.files));
-  const ownedGems = stats.gems.filter((g) => g.owned).length;
 
   return `
     ${sampleBanner}
@@ -171,30 +170,5 @@ export function renderProfileView(
         }
       </section>
     </div>
-
-    <section class="card">
-      <div class="section-header" style="margin-top:0;margin-bottom:12px;">
-        <h2 class="section-title">${icons.sparkles(15)} ${escapeHtml(t.profile.gemsTitle)}</h2>
-        <span class="badge mono tabular">${escapeHtml(t.profile.gemsUnlocked(ownedGems, stats.gems.length))}</span>
-      </div>
-      <div class="gems-grid">
-        ${stats.gems
-          .map((gem) => {
-            const loc = t.profile.gems[gem.id];
-            const name = loc?.name ?? gem.name;
-            const how = loc?.how ?? gem.how;
-            return `
-              <article class="gem-card ${gem.owned ? "owned" : ""}">
-                ${gemSvg(gem.palette, gem.owned)}
-                <div class="gem-info">
-                  <span class="gem-name">${escapeHtml(name)}</span>
-                  <span class="gem-how">${escapeHtml(how)}</span>
-                </div>
-              </article>
-            `;
-          })
-          .join("")}
-      </div>
-    </section>
   `;
 }

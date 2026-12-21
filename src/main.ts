@@ -21,7 +21,11 @@ import {
   extractUrls,
   type FormatMode,
 } from "./ui/utils";
-import { renderHomeView } from "./views/home";
+import {
+  renderHomeLiveRegion,
+  renderHomeRouteHints,
+  renderHomeView,
+} from "./views/home";
 import {
   createInitialPickerState,
   filterPickerItems,
@@ -188,11 +192,269 @@ function headerMeta(t: Messages): { title: string; subtitle: string } {
   }
 }
 
-function renderApp(): void {
-  const root = document.getElementById("app");
-  if (!root) return;
+let shellMounted = false;
+let lastWindowTitle = "YTGrab";
+let queueRenderTimer: number | null = null;
 
-  // Preserve textarea focus & cursor if user is typing in #url-input
+function updateWindowTitle(): void {
+  const active = state.jobs.filter((j) => j.state === "running" || j.state === "queued");
+  let nextTitle = "YTGrab";
+  if (active.length > 0) {
+    const running = active.find((j) => j.state === "running" && j.percent > 0);
+    if (running) {
+      const pct = Math.round(running.percent);
+      nextTitle = active.length > 1 ? `${active.length} · ${pct}% · YTGrab` : `${pct}% · YTGrab`;
+    } else {
+      nextTitle = `${active.length} · YTGrab`;
+    }
+  }
+  if (nextTitle !== lastWindowTitle) {
+    lastWindowTitle = nextTitle;
+    void api.setWindowTitle(nextTitle);
+  }
+}
+
+async function navigateTo(target: ViewId): Promise<void> {
+  state.view = target;
+  state.sidebarOpen = false;
+  renderApp();
+  if (target === "profile") {
+    state.stats = await api.getStats().catch(() => state.stats);
+    if (state.view === "profile") renderApp();
+  } else if (target === "settings") {
+    const [eng, st] = await Promise.all([
+      api.listEngines(false, false).catch(() => state.engines),
+      api.getApiStatus().catch(() => state.apiStatus),
+    ]);
+    state.engines = eng;
+    state.apiStatus = st;
+    if (state.view === "settings") renderApp();
+  }
+}
+
+function ensureShell(): boolean {
+  const root = document.getElementById("app");
+  if (!root) return false;
+  if (shellMounted && document.getElementById("pane-scroll")) return true;
+
+  const isPreview = !isTauriRuntime();
+  root.innerHTML = `
+    <div class="app-backdrop">
+      <div class="glass-window">
+        <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+        <aside class="arc-sidebar" id="arc-sidebar" aria-label="Sidebar">
+          <div class="brand-lockup">
+            <div class="brand-tile">${icons.brand(20)}</div>
+            <div class="brand-text">
+              <span class="brand-title">YTGrab</span>
+              <span class="brand-ver" id="brand-ver">v${escapeHtml(state.info.version)}</span>
+            </div>
+          </div>
+
+          <nav class="sidebar-nav" aria-label="Main navigation">
+            <button type="button" class="nav-item" data-shell-nav="home">
+              ${icons.download(16)}
+              <span data-nav-label="home"></span>
+            </button>
+            <button type="button" class="nav-item" data-shell-nav="queue">
+              ${icons.queue(16)}
+              <span data-nav-label="queue"></span>
+              <span id="nav-queue-badge"></span>
+            </button>
+            <button type="button" class="nav-item" data-shell-nav="profile">
+              ${icons.profile(16)}
+              <span data-nav-label="profile"></span>
+            </button>
+            <button type="button" class="nav-item" data-shell-nav="settings">
+              ${icons.settings(16)}
+              <span data-nav-label="settings"></span>
+            </button>
+          </nav>
+
+          <div class="sidebar-spacer"></div>
+
+          <footer class="sidebar-footer">
+            ${isPreview ? `<div class="preview-notice" id="sidebar-preview-badge" data-sample="true"></div>` : ""}
+            <button type="button" class="btn-glass-action" id="btn-sidebar-downloads">
+              ${icons.folder(15)}
+              <span id="sidebar-downloads-label"></span>
+            </button>
+            <div class="status-chip" id="sidebar-ext-chip">
+              <span class="status-dot" id="sidebar-ext-dot"></span>
+              <span id="sidebar-ext-label"></span>
+            </div>
+          </footer>
+        </aside>
+
+        <main class="fluent-pane">
+          <header class="pane-header">
+            <div class="pane-header-left">
+              <button type="button" class="btn-icon mobile-menu-btn" id="btn-mobile-menu">
+                ${icons.menu(16)}
+              </button>
+              <div style="min-width:0;">
+                <h1 class="pane-title" id="pane-title"></h1>
+                <p class="pane-subtitle" id="pane-subtitle"></p>
+              </div>
+            </div>
+          </header>
+
+          <div class="pane-scroll" id="pane-scroll"></div>
+        </main>
+      </div>
+    </div>
+
+    <dialog id="picker-dialog" class="picker-dialog" closedby="any" aria-labelledby="picker-dialog-title"></dialog>
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  `;
+
+  document.querySelectorAll<HTMLButtonElement>("[data-shell-nav]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.shellNav as ViewId;
+      void navigateTo(target);
+    });
+  });
+
+  document.getElementById("btn-mobile-menu")?.addEventListener("click", () => {
+    state.sidebarOpen = !state.sidebarOpen;
+    syncShellChrome();
+  });
+
+  document.getElementById("sidebar-scrim")?.addEventListener("click", () => {
+    state.sidebarOpen = false;
+    syncShellChrome();
+  });
+
+  document.getElementById("btn-sidebar-downloads")?.addEventListener("click", () => {
+    void api.openFolder(state.config.download_dir);
+  });
+
+  shellMounted = true;
+  return true;
+}
+
+function syncShellChrome(): void {
+  const t = currentMessages();
+  const hdr = headerMeta(t);
+  const activeCount = activeJobCount();
+  const extOnline = state.apiStatus.port > 0;
+
+  const verEl = document.getElementById("brand-ver");
+  if (verEl) verEl.textContent = `v${state.info.version}`;
+
+  const scrim = document.getElementById("sidebar-scrim");
+  const sidebar = document.getElementById("arc-sidebar");
+  scrim?.classList.toggle("open", state.sidebarOpen);
+  sidebar?.classList.toggle("open", state.sidebarOpen);
+
+  const labels: Record<ViewId, string> = {
+    home: t.nav.home,
+    queue: t.nav.queue,
+    profile: t.nav.profile,
+    settings: t.nav.settings,
+  };
+  document.querySelectorAll<HTMLButtonElement>("[data-shell-nav]").forEach((btn) => {
+    const id = btn.dataset.shellNav as ViewId;
+    const isAct = state.view === id;
+    btn.classList.toggle("active", isAct);
+    btn.setAttribute("aria-current", isAct ? "page" : "false");
+    const lbl = btn.querySelector<HTMLElement>("[data-nav-label]");
+    if (lbl) lbl.textContent = labels[id];
+  });
+
+  const badgeSlot = document.getElementById("nav-queue-badge");
+  if (badgeSlot) {
+    if (activeCount > 0) {
+      badgeSlot.className = "nav-badge live";
+      badgeSlot.textContent = String(activeCount);
+    } else if (state.jobs.length > 0) {
+      badgeSlot.className = "nav-badge";
+      badgeSlot.textContent = String(state.jobs.length);
+    } else {
+      badgeSlot.className = "";
+      badgeSlot.textContent = "";
+    }
+  }
+
+  const previewBadge = document.getElementById("sidebar-preview-badge");
+  if (previewBadge) previewBadge.textContent = t.nav.previewBadge;
+
+  const dlLabel = document.getElementById("sidebar-downloads-label");
+  if (dlLabel) dlLabel.textContent = t.nav.openDownloads;
+
+  const extChip = document.getElementById("sidebar-ext-chip");
+  const extDot = document.getElementById("sidebar-ext-dot");
+  const extLabel = document.getElementById("sidebar-ext-label");
+  if (extChip) extChip.title = `127.0.0.1:${state.apiStatus.port || 8787}`;
+  if (extDot) extDot.className = `status-dot ${extOnline ? "ok" : "warn"}`;
+  if (extLabel) extLabel.textContent = extOnline ? t.nav.extensionReady : t.nav.extensionOffline;
+
+  const menuBtn = document.getElementById("btn-mobile-menu");
+  if (menuBtn) menuBtn.setAttribute("aria-label", t.nav.sidebarToggle);
+
+  const titleEl = document.getElementById("pane-title");
+  const subEl = document.getElementById("pane-subtitle");
+  if (titleEl) titleEl.textContent = hdr.title;
+  if (subEl) subEl.textContent = hdr.subtitle;
+
+  updateWindowTitle();
+}
+
+function patchHomeLiveRegion(): void {
+  const region = document.getElementById("home-live-region");
+  if (!region) {
+    renderApp();
+    return;
+  }
+  const t = currentMessages();
+  region.innerHTML = renderHomeLiveRegion(
+    {
+      urlText: state.urlText,
+      clipboardSuggestion: state.clipboardSuggestion,
+      config: state.config,
+      formats: state.formats,
+      engines: state.engines,
+      jobs: state.jobs,
+      expandedLogIds: state.expandedLogIds,
+      installingMissing: state.installingMissing,
+    },
+    t,
+  );
+  bindJobCardAndNavActions(region);
+  syncShellChrome();
+}
+
+function scheduleQueueRender(): void {
+  syncShellChrome();
+  const activeCount = activeJobCount();
+  const flush = () => {
+    queueRenderTimer = null;
+    if (state.view === "home") {
+      patchHomeLiveRegion();
+    } else if (state.view === "queue") {
+      renderApp();
+    }
+  };
+  if (activeCount === 0) {
+    if (queueRenderTimer !== null) {
+      window.clearTimeout(queueRenderTimer);
+      queueRenderTimer = null;
+    }
+    flush();
+    return;
+  }
+  if (queueRenderTimer === null) {
+    queueRenderTimer = window.setTimeout(flush, 150);
+  }
+}
+
+function renderApp(): void {
+  if (!ensureShell()) return;
+
+  const paneScroll = document.getElementById("pane-scroll");
+  if (!paneScroll) return;
+
   const activeEl = document.activeElement as HTMLElement | null;
   const activeId = activeEl?.id ?? null;
   const selStart =
@@ -203,13 +465,10 @@ function renderApp(): void {
     activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLInputElement
       ? activeEl.selectionEnd
       : null;
-  const scrollEl = root.querySelector<HTMLElement>(".pane-scroll");
-  const prevScrollTop = scrollEl?.scrollTop ?? 0;
+  const prevScrollTop = paneScroll.scrollTop;
 
   const t = currentMessages();
   const isPreview = !isTauriRuntime();
-  const activeCount = activeJobCount();
-  const hdr = headerMeta(t);
 
   let viewHtml = "";
   if (state.view === "home") {
@@ -252,89 +511,13 @@ function renderApp(): void {
     );
   }
 
-  const navBtn = (id: ViewId, icon: string, label: string, badgeHtml = "") => `
-    <button type="button" class="nav-item ${state.view === id ? "active" : ""}" data-nav="${id}" aria-current="${state.view === id ? "page" : "false"}">
-      ${icon}
-      <span>${escapeHtml(label)}</span>
-      ${badgeHtml}
-    </button>
-  `;
-
-  const queueBadge =
-    activeCount > 0
-      ? `<span class="nav-badge live">${activeCount}</span>`
-      : state.jobs.length > 0
-        ? `<span class="nav-badge">${state.jobs.length}</span>`
-        : "";
-
-  const extOnline = state.apiStatus.port > 0;
-
-  root.innerHTML = `
-    <div class="app-backdrop">
-      <div class="glass-window">
-        <div class="sidebar-scrim ${state.sidebarOpen ? "open" : ""}" id="sidebar-scrim"></div>
-
-        <aside class="arc-sidebar ${state.sidebarOpen ? "open" : ""}" aria-label="Sidebar">
-          <div class="brand-lockup">
-            <div class="brand-tile">${icons.brand(20)}</div>
-            <div class="brand-text">
-              <span class="brand-title">YTGrab</span>
-              <span class="brand-ver">v${escapeHtml(state.info.version)}</span>
-            </div>
-          </div>
-
-          <nav class="sidebar-nav" aria-label="Main navigation">
-            ${navBtn("home", icons.download(16), t.nav.home)}
-            ${navBtn("queue", icons.queue(16), t.nav.queue, queueBadge)}
-            ${navBtn("profile", icons.profile(16), t.nav.profile)}
-            ${navBtn("settings", icons.settings(16), t.nav.settings)}
-          </nav>
-
-          <div class="sidebar-spacer"></div>
-
-          <footer class="sidebar-footer">
-            ${isPreview ? `<div class="preview-notice" data-sample="true">${escapeHtml(t.nav.previewBadge)}</div>` : ""}
-            <button type="button" class="btn-glass-action" id="btn-sidebar-downloads">
-              ${icons.folder(15)}
-              <span>${escapeHtml(t.nav.openDownloads)}</span>
-            </button>
-            <div class="status-chip" title="127.0.0.1:${state.apiStatus.port || 8787}">
-              <span class="status-dot ${extOnline ? "ok" : "warn"}"></span>
-              <span>${escapeHtml(extOnline ? t.nav.extensionReady : t.nav.extensionOffline)}</span>
-            </div>
-          </footer>
-        </aside>
-
-        <main class="fluent-pane">
-          <header class="pane-header">
-            <div class="pane-header-left">
-              <button type="button" class="btn-icon mobile-menu-btn" id="btn-mobile-menu" aria-label="${escapeHtml(t.nav.sidebarToggle)}">
-                ${icons.menu(16)}
-              </button>
-              <div style="min-width:0;">
-                <h1 class="pane-title">${escapeHtml(hdr.title)}</h1>
-                <p class="pane-subtitle">${escapeHtml(hdr.subtitle)}</p>
-              </div>
-            </div>
-          </header>
-
-          <div class="pane-scroll" id="pane-scroll">
-            ${viewHtml}
-          </div>
-        </main>
-      </div>
-    </div>
-
-    <dialog id="picker-dialog" class="picker-dialog" closedby="any" aria-labelledby="picker-dialog-title"></dialog>
-    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
-  `;
-
+  syncShellChrome();
+  paneScroll.innerHTML = viewHtml;
   renderToasts();
   bindEvents();
   syncPickerDialog();
 
-  const nextScroll = document.getElementById("pane-scroll");
-  if (nextScroll) nextScroll.scrollTop = prevScrollTop;
+  paneScroll.scrollTop = prevScrollTop;
 
   if (activeId) {
     const restored = document.getElementById(activeId);
@@ -613,49 +796,90 @@ function startPairingCountdown(): void {
   }, 1000);
 }
 
-function bindEvents(): void {
+function bindJobCardAndNavActions(scope: ParentNode): void {
   const t = currentMessages();
 
-  // Sidebar navigation
-  document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+  scope.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach((btn) => {
+    btn.addEventListener("click", () => {
       const target = btn.dataset.nav as ViewId;
-      state.view = target;
-      state.sidebarOpen = false;
-      if (target === "profile") {
-        state.stats = await api.getStats().catch(() => state.stats);
-      } else if (target === "settings") {
-        const [eng, st] = await Promise.all([
-          api.listEngines().catch(() => state.engines),
-          api.getApiStatus().catch(() => state.apiStatus),
-        ]);
-        state.engines = eng;
-        state.apiStatus = st;
-      }
-      renderApp();
+      void navigateTo(target);
     });
   });
 
-  document.getElementById("btn-mobile-menu")?.addEventListener("click", () => {
-    state.sidebarOpen = !state.sidebarOpen;
-    renderApp();
+  scope.querySelectorAll<HTMLElement>("[data-dbl-open]").forEach((card) => {
+    card.addEventListener("dblclick", (e) => {
+      if ((e.target as HTMLElement).closest("button")) return;
+      const path = card.dataset.dblOpen;
+      if (path) void api.openFolder(path);
+    });
   });
 
-  document.getElementById("sidebar-scrim")?.addEventListener("click", () => {
-    state.sidebarOpen = false;
-    renderApp();
+  scope.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.dataset.action;
+      const jobId = Number(btn.dataset.jobId);
+      if (action === "cancel-job") {
+        await api.cancelJob(jobId);
+      } else if (action === "retry-job") {
+        await api.retryJob(jobId);
+      } else if (action === "remove-job") {
+        await api.removeJob(jobId);
+      } else if (action === "open-job-folder") {
+        const path = btn.dataset.path;
+        if (path) await api.openFolder(path);
+      } else if (action === "toggle-logs") {
+        if (state.expandedLogIds.has(jobId)) {
+          state.expandedLogIds.delete(jobId);
+        } else {
+          state.expandedLogIds.add(jobId);
+        }
+        renderApp();
+      } else if (action === "copy-logs") {
+        const job = state.jobs.find((j) => j.id === jobId);
+        if (job && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(job.logs.join("\n"));
+          pushToast(t.queue.logsCopied, "ok");
+        }
+      } else if (action === "copy-link") {
+        const job = state.jobs.find((j) => j.id === jobId);
+        if (job && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(job.url);
+          pushToast(t.queue.linkCopied, "ok");
+        }
+      } else if (action === "copy-error") {
+        const job = state.jobs.find((j) => j.id === jobId);
+        if (job?.error && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(job.error);
+          pushToast(t.queue.errorCopied, "ok");
+        }
+      }
+    });
   });
+}
 
-  document.getElementById("btn-sidebar-downloads")?.addEventListener("click", () => {
-    void api.openFolder(state.config.download_dir);
-  });
+function bindEvents(): void {
+  const t = currentMessages();
+  const pane = document.getElementById("pane-scroll");
+  if (!pane) return;
 
-  // Home view events
+  bindJobCardAndNavActions(pane);
+
+  // Home view events — update route hints & CTA buttons in-place without re-rendering DOM while typing
   const urlInput = document.getElementById("url-input") as HTMLTextAreaElement | null;
   if (urlInput) {
     urlInput.addEventListener("input", () => {
       state.urlText = urlInput.value;
-      renderApp();
+      const urls = extractUrls(state.urlText);
+      const hintsEl = document.getElementById("home-route-hints");
+      if (hintsEl) hintsEl.innerHTML = renderHomeRouteHints(state.urlText, t);
+      const clearBtn = document.getElementById("btn-clear-url");
+      if (clearBtn) clearBtn.style.display = state.urlText.trim() ? "" : "none";
+      const pickBtn = document.getElementById("btn-pick-files") as HTMLButtonElement | null;
+      if (pickBtn) pickBtn.disabled = urls.length !== 1;
+      const grabBtn = document.getElementById("btn-grab-now") as HTMLButtonElement | null;
+      if (grabBtn) grabBtn.disabled = urls.length === 0;
+      const grabLbl = document.getElementById("btn-grab-label");
+      if (grabLbl) grabLbl.textContent = urls.length > 1 ? t.home.grabCount(urls.length) : t.home.grabNow;
     });
     urlInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -713,6 +937,14 @@ function bindEvents(): void {
   document.getElementById("btn-clear-url")?.addEventListener("click", () => {
     state.urlText = "";
     renderApp();
+  });
+
+  document.getElementById("btn-grab-clipboard")?.addEventListener("click", () => {
+    if (state.clipboardSuggestion) {
+      state.urlText = state.clipboardSuggestion;
+      state.clipboardSuggestion = null;
+      void handleGrabNow();
+    }
   });
 
   document.getElementById("btn-use-clipboard")?.addEventListener("click", () => {
@@ -802,36 +1034,6 @@ function bindEvents(): void {
     if (count > 0) pushToast(t.queue.clearedCount(count), "ok");
   });
 
-  document.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const action = btn.dataset.action;
-      const jobId = Number(btn.dataset.jobId);
-      if (action === "cancel-job") {
-        await api.cancelJob(jobId);
-      } else if (action === "retry-job") {
-        await api.retryJob(jobId);
-      } else if (action === "remove-job") {
-        await api.removeJob(jobId);
-      } else if (action === "open-job-folder") {
-        const path = btn.dataset.path;
-        if (path) await api.openFolder(path);
-      } else if (action === "toggle-logs") {
-        if (state.expandedLogIds.has(jobId)) {
-          state.expandedLogIds.delete(jobId);
-        } else {
-          state.expandedLogIds.add(jobId);
-        }
-        renderApp();
-      } else if (action === "copy-logs") {
-        const job = state.jobs.find((j) => j.id === jobId);
-        if (job && navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(job.logs.join("\n"));
-          pushToast(t.queue.logsCopied, "ok");
-        }
-      }
-    });
-  });
-
   // Settings events
   document.getElementById("set-browse-dir")?.addEventListener("click", async () => {
     const picked = await api.pickDirectory(state.config.download_dir);
@@ -910,8 +1112,36 @@ function bindEvents(): void {
     void persistConfig({ cookies: (e.currentTarget as HTMLSelectElement).value });
   });
 
+  document.getElementById("set-update-all-engines")?.addEventListener("click", async () => {
+    const updatable = state.engines.filter(
+      (e) => e.canAutoInstall && (e.available || e.required),
+    );
+    for (const eng of updatable) {
+      state.engineProgress.set(eng.id, {
+        engineId: eng.id,
+        stage: "starting",
+        percent: null,
+        message: "…",
+      });
+      if (state.view === "settings") renderApp();
+      try {
+        await api.installEngine(eng.id);
+        state.engineProgress.delete(eng.id);
+      } catch (err) {
+        state.engineProgress.set(eng.id, {
+          engineId: eng.id,
+          stage: "error",
+          percent: null,
+          message: String(err),
+        });
+      }
+    }
+    state.engines = await api.listEngines(false, true);
+    if (state.view === "settings") renderApp();
+  });
+
   document.getElementById("set-refresh-engines")?.addEventListener("click", async () => {
-    state.engines = await api.listEngines();
+    state.engines = await api.listEngines(false, true);
     renderApp();
   });
 
@@ -1000,26 +1230,36 @@ function bindEvents(): void {
 }
 
 async function bootstrap(): Promise<void> {
-  const [info, config, formats, engines, jobs, stats, apiStatus] = await Promise.all([
+  // Fast first paint: only load lightweight local state (< 5ms, zero subprocesses)
+  const [info, config, formats, enginesFast, jobs] = await Promise.all([
     api.getAppInfo(),
     api.getConfig(),
     api.getFormats(),
-    api.listEngines(),
+    api.listEngines(true),
     api.listQueue(),
-    api.getStats(),
-    api.getApiStatus(),
   ]);
 
   state.info = info;
   state.config = config;
   state.formats = formats;
-  state.engines = engines;
+  state.engines = enginesFast;
   state.jobs = jobs;
-  state.stats = stats;
-  state.apiStatus = apiStatus;
   state.ready = true;
 
   applyTheme(config.theme);
+  renderApp();
+
+  // Background hydration: API status + parallel engine version probe (stats stay lazy)
+  void api.getApiStatus().then((st) => {
+    state.apiStatus = st;
+    syncShellChrome();
+    if (state.view === "settings") renderApp();
+  });
+
+  void api.listEngines(false, false).then((probed) => {
+    state.engines = probed;
+    if (state.view === "settings" || state.view === "home") renderApp();
+  });
 
   // React to OS theme changes when theme is "auto"
   window
@@ -1036,9 +1276,58 @@ async function bootstrap(): Promise<void> {
     if (state.view === "home") void checkClipboardForUrl();
   });
 
-  // Keyboard shortcuts: Ctrl+1..4 for views
-  window.addEventListener("keydown", (e) => {
+  // Keyboard shortcuts: Ctrl+1..4 (views), Ctrl+L (focus URL), Ctrl+Shift+V (paste & grab), Esc (clear/close)
+  window.addEventListener("keydown", async (e) => {
+    if (e.key === "Escape") {
+      if (state.picker.open) {
+        closePicker();
+        return;
+      }
+      const active = document.activeElement;
+      if (active instanceof HTMLTextAreaElement && active.id === "url-input" && state.urlText) {
+        e.preventDefault();
+        state.urlText = "";
+        renderApp();
+      }
+      return;
+    }
+
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+
+    const key = e.key.toLowerCase();
+    if (key === "l") {
+      e.preventDefault();
+      if (state.view !== "home") {
+        state.view = "home";
+        renderApp();
+      }
+      const input = document.getElementById("url-input") as HTMLTextAreaElement | null;
+      input?.focus();
+      input?.select();
+      return;
+    }
+
+    if (e.shiftKey && key === "v") {
+      if (!navigator.clipboard?.readText) return;
+      try {
+        const clip = (await navigator.clipboard.readText()).trim();
+        const urls = extractUrls(clip);
+        if (urls.length > 0) {
+          e.preventDefault();
+          state.urlText = urls.join("\n");
+          state.clipboardSuggestion = null;
+          if (state.view !== "home") {
+            state.view = "home";
+            renderApp();
+          }
+          await handleGrabNow();
+        }
+      } catch {
+        // ignore clipboard permission errors
+      }
+      return;
+    }
+
     const map: Record<string, ViewId> = {
       "1": "home",
       "2": "queue",
@@ -1048,24 +1337,21 @@ async function bootstrap(): Promise<void> {
     const next = map[e.key];
     if (next) {
       e.preventDefault();
-      state.view = next;
-      renderApp();
+      void navigateTo(next);
     }
   });
 
   await api.onQueueUpdated((nextJobs) => {
     state.jobs = nextJobs;
-    if (state.view === "home" || state.view === "queue") {
-      renderApp();
-    }
+    scheduleQueueRender();
   });
 
   await api.onEngineInstallProgress((prog) => {
     state.engineProgress.set(prog.engineId, prog);
     if (prog.stage === "done" || prog.stage === "cancelled") {
-      void api.listEngines().then((list) => {
+      void api.listEngines(false, true).then((list) => {
         state.engines = list;
-        renderApp();
+        if (state.view === "settings" || state.view === "home") renderApp();
       });
     } else if (state.view === "settings") {
       renderApp();
@@ -1074,6 +1360,7 @@ async function bootstrap(): Promise<void> {
 
   await api.onExtensionPaired(async () => {
     state.apiStatus = await api.getApiStatus();
+    syncShellChrome();
     pushToast(currentMessages().settings.pairedToast, "ok");
     if (state.view === "settings") renderApp();
   });
@@ -1081,8 +1368,6 @@ async function bootstrap(): Promise<void> {
   await api.onExtensionPickRequest((evt) => {
     void openPickerForUrl(evt.url, evt.format, evt.playlist, evt.extras);
   });
-
-  renderApp();
 }
 
 void bootstrap();

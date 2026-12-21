@@ -11,13 +11,13 @@ Personal native desktop downloader (**Windows** + **macOS Universal**) built wit
 ## Project Layout
 
 - `src/` — Vanilla TypeScript + Vite frontend:
-  - `main.ts` — app shell, state, keyboard shortcuts (`Ctrl/Cmd+1..4`), IPC event listeners.
+  - `main.ts` — app shell (mounted once), instant startup, keyboard shortcuts (`Ctrl/Cmd+1..4`, `Ctrl/Cmd+L`, `Ctrl/Cmd+Shift+V`, `Esc`), live window title, IPC event listeners.
   - `styles.css` — Liquid Glass Light + Sculpted Dark tokens & responsive layout.
   - `types.ts` — shared TypeScript types mirroring Rust IPC payloads.
   - `api/client.ts` — Tauri IPC wrapper with browser-preview fallback.
   - `i18n/{types,it,en,index}.ts` — bilingual IT/EN copy & OS locale auto-detect.
-  - `ui/{icons,utils}.ts` — stroke SVG icons, Gemstone badges, URL/route/theme helpers.
-  - `views/{home,queue,jobCard,picker,profile,settings}.ts` — all 5 views + native `<dialog>` picker modal.
+  - `ui/{icons,utils}.ts` — stroke SVG icons, URL/route/theme helpers.
+  - `views/{home,queue,jobCard,picker,profile,settings}.ts` — Grab, Queue, streamlined Stats (lazy-loaded, no Gemstones UI), Settings (with collapsible Advanced), and native `<dialog>` Picker modal.
 - `src-tauri/` — Tauri v2 Rust backend:
   - `tauri.conf.json`, `Cargo.toml`, `capabilities/default.json`.
   - `src/lib.rs` — Tauri setup, tray/menu bar, close-to-tray, single-instance handoff, autostart, IPC commands, events (`queue-updated`, `extension-paired`, `extension-pick-request`, `engine-install-progress`).
@@ -53,6 +53,7 @@ Personal native desktop downloader (**Windows** + **macOS Universal**) built wit
 - **Respectful limits**: never build workarounds for Cloudflare/bot checks, rate limits, or download quotas (e.g. Mega's free limit). Use the user's own browser session via the extension instead.
 - **Instagram**: keep requests slow and serialized (one Instagram job at a time via the queue's Instagram mutex).
 - **Folder rule**: single file lands loose in `download_dir`; 2+ files always get a subfolder. Existing files are skipped.
+- **Challenge what exists**: if any current feature, UI pattern, engine, or workflow isn't working well or a clearly better/faster alternative exists, proactively tell the user and propose replacing or removing it.
 
 ---
 

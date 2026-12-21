@@ -77,8 +77,19 @@ fn get_stats(stats_store: State<'_, Arc<StatsStore>>) -> StatsSnapshot {
 }
 
 #[tauri::command]
-fn list_engines(engines: State<'_, Arc<EngineManager>>) -> Vec<EngineStatus> {
-    engines.list_statuses()
+async fn list_engines(
+    engines: State<'_, Arc<EngineManager>>,
+    fast: Option<bool>,
+    force: Option<bool>,
+) -> Result<Vec<EngineStatus>, String> {
+    let mgr = Arc::clone(&engines);
+    if fast.unwrap_or(false) {
+        return Ok(mgr.list_statuses_fast());
+    }
+    let force_refresh = force.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || mgr.list_statuses_parallel(force_refresh))
+        .await
+        .map_err(|e| format!("Engine probe task failed: {e}"))
 }
 
 #[tauri::command]
@@ -89,9 +100,12 @@ async fn install_engine(
 ) -> Result<EngineStatus, String> {
     let mgr = Arc::clone(&engines);
     tauri::async_runtime::spawn_blocking(move || {
-        mgr.install_engine(&engine_id, |progress: EngineInstallProgress| {
+        mgr.invalidate_version_cache(&engine_id);
+        let res = mgr.install_engine(&engine_id, |progress: EngineInstallProgress| {
             let _ = app.emit("engine-install-progress", progress);
-        })
+        });
+        mgr.invalidate_version_cache(&engine_id);
+        res
     })
     .await
     .map_err(|e| format!("Engine install task failed: {e}"))?
@@ -388,8 +402,18 @@ pub fn run() {
 
             #[cfg(desktop)]
             {
-                app.handle()
-                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                let has_updater_pubkey = app
+                    .config()
+                    .plugins
+                    .0
+                    .get("updater")
+                    .and_then(|v| v.get("pubkey"))
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|s| !s.trim().is_empty());
+                if has_updater_pubkey {
+                    app.handle()
+                        .plugin(tauri_plugin_updater::Builder::new().build())?;
+                }
                 setup_tray(app)?;
             }
             Ok(())

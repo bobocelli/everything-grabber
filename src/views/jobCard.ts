@@ -98,7 +98,11 @@ export function renderJobCard(
 
   const errorHtml =
     job.state === "error" && job.error
-      ? `<div class="job-error-box">${icons.alert(15)}<span>${escapeHtml(job.error)}</span></div>`
+      ? `<div class="job-error-box">
+           ${icons.alert(15)}
+           <span style="flex:1;">${escapeHtml(job.error)}</span>
+           <button type="button" class="btn-subtle" data-action="copy-error" data-job-id="${job.id}" style="height:24px;padding:0 8px;font-size:11px;flex-shrink:0;">${icons.copy(12)} ${escapeHtml(t.queue.copyError)}</button>
+         </div>`
       : "";
 
   const logsHtml = opts.expandedLogs
@@ -133,6 +137,9 @@ export function renderJobCard(
   }
   if (!opts.compact) {
     actions.push(
+      `<button type="button" class="btn-icon" data-action="copy-link" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.copyLink)}" title="${escapeHtml(t.queue.copyLink)}">${icons.link(14)}</button>`,
+    );
+    actions.push(
       `<button type="button" class="btn-icon ${opts.expandedLogs ? "active" : ""}" data-action="toggle-logs" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.logs)}" title="${escapeHtml(t.queue.logs)}" aria-expanded="${opts.expandedLogs}">${icons.terminal(14)}</button>`,
     );
     if (!isActive) {
@@ -142,8 +149,13 @@ export function renderJobCard(
     }
   }
 
+  const dblAttr =
+    job.state === "done" && job.destination
+      ? ` data-dbl-open="${escapeHtml(job.destination)}" title="${escapeHtml(t.queue.openFolder)}"`
+      : "";
+
   return `
-    <article class="job-card ${job.state === "running" ? "running" : ""}" data-job-card="${job.id}">
+    <article class="job-card ${job.state === "running" ? "running" : ""}" data-job-card="${job.id}"${dblAttr}>
       <div class="job-main">
         <div class="job-tile ${cat.cls}">${tileHtml}</div>
         <div class="job-body">

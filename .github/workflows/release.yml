@@ -64,7 +64,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "YTGrab v__VERSION__"
-          releaseBody: "Installatori nativi per Windows (.exe / .msi) e macOS Universal (.dmg)."
+          releaseBody: "Native installers for Windows (.exe / .msi) and macOS Universal (.dmg). See CHANGELOG.md for full release notes."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

@@ -58,29 +58,3 @@ export const icons = {
   copy: (s = 16) =>
     svg(`<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`, s),
 };
-
-const GEM_PALETTES: Record<string, [string, string, string]> = {
-  opal: ["#38bdf8", "#818cf8", "#e0f2fe"],
-  emerald: ["#10b981", "#047857", "#a7f3d0"],
-  sapphire: ["#2563eb", "#1d4ed8", "#bfdbfe"],
-  amethyst: ["#0f766e", "#14b8a6", "#99f6e4"],
-  fire: ["#f97316", "#c2410c", "#fed7aa"],
-  night: ["#334155", "#0f172a", "#94a3b8"],
-  rose: ["#e11d48", "#be123c", "#fecdd3"],
-  citrine: ["#eab308", "#a16207", "#fef08a"],
-};
-
-export function gemSvg(palette: string, owned: boolean): string {
-  const [c1, c2, c3] = GEM_PALETTES[palette] ?? GEM_PALETTES.sapphire;
-  const fillMain = owned ? c1 : "currentColor";
-  const fillDark = owned ? c2 : "currentColor";
-  const fillLight = owned ? c3 : "currentColor";
-  const opacity = owned ? "1" : "0.24";
-  return `<svg class="gem-svg" width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="opacity:${opacity}">
-    <polygon points="9,5 23,5 28,12 16,28 4,12" fill="${fillMain}"/>
-    <polygon points="9,5 23,5 16,12" fill="${fillLight}" opacity="0.72"/>
-    <polygon points="4,12 16,12 16,28" fill="${fillDark}" opacity="0.45"/>
-    <polygon points="28,12 16,12 16,28" fill="${fillDark}" opacity="0.25"/>
-    <polygon points="9,5 23,5 28,12 16,28 4,12" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
-  </svg>`;
-}
