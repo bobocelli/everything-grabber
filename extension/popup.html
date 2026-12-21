@@ -2,84 +2,119 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>YTGrab</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <!-- the billboard: the video's thumbnail melting into the top — or, with
-       nothing to show, the prism -->
-  <div class="billboard" id="billboard" aria-hidden="true">
-    <img id="bbImg" alt="">
-    <canvas id="prism"></canvas>
+  <div class="shell">
+    <header class="bar">
+      <div class="brand">
+        <div class="logo"><img src="icons/32.png" alt="" width="24" height="24"></div>
+        <div class="brand-text">
+          <div class="name">YTGrab</div>
+          <div class="sub" id="folder" title="">connecting…</div>
+        </div>
+      </div>
+      <div class="bar-actions">
+        <button type="button" class="lang-pill" id="langToggle" title="Switch language (IT / EN)" aria-label="Switch language">EN</button>
+        <button type="button" class="icon hidden" id="openFolder" title="Open download folder" aria-label="Open download folder">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+        </button>
+        <button type="button" class="icon hidden" id="openApp" title="Show YTGrab" aria-label="Show YTGrab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+        </button>
+        <span class="dot" id="dot" title="Connection to YTGrab" aria-hidden="true"></span>
+      </div>
+    </header>
+
+    <!-- App not reachable -->
+    <section id="offline" class="pane card state-card hidden" aria-labelledby="offlineTitle">
+      <div class="state-icon offline" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+      </div>
+      <h1 class="state-title" id="offlineTitle">YTGrab isn't running</h1>
+      <p class="state-body" id="offlineBody">Start YTGrab on your PC — it stays in the system tray — then try again.</p>
+      <button type="button" class="primary" id="retry">Try again</button>
+    </section>
+
+    <!-- Needs pairing -->
+    <section id="pair" class="pane card state-card hidden" aria-labelledby="pairTitle">
+      <div class="state-icon pair" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      </div>
+      <h1 class="state-title" id="pairTitle">One-time pairing</h1>
+      <p class="state-body" id="pairBody">In YTGrab open <b>Settings</b> → <b>Pair with extension</b>, then click Connect here within 90 seconds.</p>
+      <button type="button" class="primary" id="connect">Connect</button>
+      <p class="err hidden" id="pairErr" role="alert"></p>
+    </section>
+
+    <!-- Connected main view -->
+    <main id="main" class="pane hidden">
+      <section class="card hero" id="heroCard">
+        <div class="hero-thumb hidden" id="heroThumbWrap">
+          <img id="heroImg" alt="">
+        </div>
+        <div class="hero-meta">
+          <div class="eyebrow" id="phost"></div>
+          <h1 class="hero-title" id="ptitle">—</h1>
+        </div>
+      </section>
+
+      <section class="card sources">
+        <div class="section-label">
+          <span id="whatToGrab">What to grab</span>
+          <span class="scan" id="scanNote">scanning…</span>
+        </div>
+        <div id="srcList" class="srclist" role="radiogroup" aria-labelledby="whatToGrab"></div>
+        <div class="note hidden" id="srcNote"></div>
+      </section>
+
+      <div class="controls">
+        <input id="url" class="field" type="url" spellcheck="false" autocomplete="off" placeholder="…or paste any link" aria-label="URL">
+
+        <div class="row">
+          <div class="select-wrap">
+            <select id="format" name="format" aria-label="Format"></select>
+          </div>
+          <label class="check" id="playlistWrap" title="Grab every item in the playlist, gallery, or post">
+            <input type="checkbox" id="playlist">
+            <span id="allFilesLabel">All files</span>
+          </label>
+        </div>
+
+        <div class="card login hidden" id="loginRow">
+          <label class="check" id="loginSwitch">
+            <input type="checkbox" id="useLogin" aria-label="Use my login">
+          </label>
+          <span class="ltext" id="loginText">Use my login for this site</span>
+          <button type="button" class="chip hidden" id="allow">Allow</button>
+        </div>
+
+        <div class="cta-stack">
+          <button type="button" class="primary" id="go">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+            <span id="goLabel">Download</span>
+          </button>
+          <button type="button" class="secondary hidden" id="saveChrome" title="Let Chrome save this file directly — useful for bot-checked sites">
+            <span id="saveChromeLabel">Save with Chrome</span>
+          </button>
+        </div>
+
+        <div class="msg hidden" id="msg" role="status" aria-live="polite"></div>
+      </div>
+
+      <section class="activity">
+        <div class="jobs-head">
+          <h2 class="h" id="activityTitle">Activity</h2>
+          <button type="button" class="link" id="stop">Stop all</button>
+        </div>
+        <div id="jobs" class="jobs"></div>
+      </section>
+    </main>
   </div>
 
-  <header class="bar">
-    <div class="brand">
-      <div class="logo"><img src="icons/32.png" alt=""></div>
-      <div class="name">YTGrab</div>
-    </div>
-    <div class="sub" id="folder" title="">connecting…</div>
-    <button class="icon" id="openFolder" title="Open the download folder" aria-label="Open the download folder">
-      <svg viewBox="0 0 20 20"><path d="M3 6h5l1.5 1.6H17V15H3z"/></svg>
-    </button>
-    <button class="icon" id="openApp" title="Show YTGrab" aria-label="Show YTGrab">
-      <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12"/><path d="M3 8h14"/></svg>
-    </button>
-    <div class="dot" id="dot" title="Connection to YTGrab"></div>
-  </header>
-
-  <!-- app not reachable -->
-  <section id="offline" class="pane card hidden">
-    <div class="big">YTGrab isn't running</div>
-    <p>Start YTGrab on your PC — it lives in the system tray — then try again.</p>
-    <button class="primary" id="retry">Try again</button>
-  </section>
-
-  <!-- needs pairing -->
-  <section id="pair" class="pane card hidden">
-    <div class="big">One-time setup</div>
-    <p>In YTGrab open <b>Settings</b> → <b>Pair with extension</b>, then press
-       Connect here within 90 seconds.</p>
-    <button class="primary" id="connect">Connect</button>
-    <p class="err hidden" id="pairErr"></p>
-  </section>
-
-  <!-- normal -->
-  <section id="main" class="pane hidden">
-    <div class="hero">
-      <div class="eyebrow" id="phost"></div>
-      <div id="ptitle">—</div>
-    </div>
-
-    <div class="card sources">
-      <div class="label"><span>What to grab</span><span class="scan" id="scanNote">looking…</span></div>
-      <div id="srcList" class="srclist" role="radiogroup"></div>
-      <div class="note hidden" id="srcNote"></div>
-    </div>
-
-    <input id="url" class="field" type="text" spellcheck="false" placeholder="…or paste any link">
-
-    <div class="row">
-      <div class="selectwrap"><select id="format" aria-label="Format"></select></div>
-      <label class="check" title="Every video in the playlist / post, not just this one">
-        <input type="checkbox" id="playlist"><span>All files</span>
-      </label>
-    </div>
-
-    <div class="card login hidden" id="loginRow">
-      <label class="check" id="loginSwitch"><input type="checkbox" id="useLogin" aria-label="Bring my login"></label>
-      <span class="ltext" id="loginText">Bring my login for this site</span>
-      <button class="chip hidden" id="allow">Allow</button>
-    </div>
-
-    <button class="primary" id="go">Download</button>
-    <button class="secondary hidden" id="saveChrome"
-            title="Chrome downloads this file itself — for sites that only let a real browser in">Save with Chrome</button>
-    <div class="msg hidden" id="msg" role="status"></div>
-
-    <div class="jobs-head"><span class="h">Activity</span><button class="link" id="stop">Stop all</button></div>
-    <div id="jobs" class="jobs"></div>
-  </section>
-
+  <script src="i18n.js"></script>
   <script src="scan.js"></script>
   <script src="popup.js"></script>
 </body>

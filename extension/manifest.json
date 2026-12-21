@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YTGrab",
-  "version": "4.0",
-  "description": "Grab any video or whole file-host album you can see — YouTube, 1,800+ sites, Bunkr, GoFile and more — with YTGrab on your PC.",
+  "version": "5.0.0",
+  "description": "Grab videos, audio, high-res images, galleries, and file-host albums straight to YTGrab on your PC.",
   "permissions": [
     "activeTab",
     "storage",
@@ -11,10 +11,15 @@
     "cookies",
     "scripting",
     "downloads",
-    "alarms"
+    "alarms",
+    "webRequest"
   ],
   "host_permissions": [
     "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -42,9 +47,5 @@
       },
       "description": "Open YTGrab"
     }
-  },
-  "optional_host_permissions": [
-    "http://*/*",
-    "https://*/*"
-  ]
+  }
 }
