@@ -138,6 +138,10 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
   - **In-app updater UI & config cleanup**: Added startup silent update check + Settings "Check for updates / Install" controls (automatically active once `plugins.updater.pubkey` is configured). Removed unused legacy v4 fields from explicit `AppConfig` (preserved automatically via `#[serde(flatten)] extra`) and dead Gemstones i18n strings.
   - Verified `pnpm build` and `cargo test --lib` (22/22 passing).
 
+- **2026-12-21 (v5.1.0 — Rebrand to OmniGrab & New Logo)**:
+  - Rebranded the desktop app, installers, UI, bilingual copy (`it`/`en`), browser extension (`v5.1.0`), GitHub Actions workflow, and documentation from *YTGrab* to **OmniGrab** while preserving legacy `%APPDATA%\YTGrab` / `~/Library/Application Support/YTGrab` data directories and backward-compatible extension pairing (`X-OmniGrab-Token` + `X-YTGrab-Token`, `ext_version: "5.1.0"`).
+  - Designed a new **Sculpted Dark `O+G` Capture Ring** logo (Fluent Blue `#0067C0` / `#58AEF5`) and regenerated the complete icon suite (`src-tauri/icons/` `.ico`, `.icns`, PNGs, Windows Square/Store logos, optical-weight `extension/icons/{16,32,48,128}.png`, and monochrome `icons.brand` SVG in `src/ui/icons.ts`).
+
 ---
 
 ## 6. Post-5.0 Roadmap (`v5.1+`)
@@ -146,4 +150,4 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
 - [x] **Optional per-type subfolders**: optional setting to route single files into `Video/`, `Images/`, `Audio/` inside the download folder.
 - [x] **Queue search & host filter**: quick search box and host filter in Queue to filter downloads by title, URL, or domain without losing focus.
 - [ ] **Signed in-app auto-updates**: UI & startup check are ready; remaining step is generating the Tauri updater keypair (`pnpm tauri signer generate`), setting `plugins.updater.pubkey` + `createUpdaterArtifacts: true`, configuring GitHub repo secrets, and ensuring the release endpoint is publicly readable.
-- [ ] **Rebrand — Nuovo nome & nuovo logo (incluso in `v5.1.0`)**: scegliere un nuovo nome per l'app (oltre "YTGrab", visto che scarica video, audio, immagini, gallerie e file da 1.800+ siti), progettare un nuovo logo moderno e rigenerare tutto il set di icone (Windows `.ico`, macOS `.icns`, tray/menu bar, icone estensione browser `16/32/48/128`, branding UI e `README.md`), poi pubblicare il tag `v5.1.0` su GitHub.
+- [x] **Rebrand — Nuovo nome & nuovo logo (incluso in `v5.1.0`)**: rinominato in **OmniGrab**, progettato il nuovo logo `O+G` Sculpted Dark + Fluent Blue e rigenerato l'intero set di icone (Windows `.ico`, macOS `.icns`, tray/menu bar, estensione browser `16/32/48/128`, SVG in-app, `README.md`, `CHANGELOG.md`, `CLAUDE.md`).

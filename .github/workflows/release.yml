@@ -1,4 +1,4 @@
-name: Release YTGrab (Windows & macOS)
+name: Release OmniGrab (Windows & macOS)
 
 on:
   push:
@@ -63,7 +63,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: "YTGrab v__VERSION__"
+          releaseName: "OmniGrab v__VERSION__"
           releaseBody: "Native installers for Windows (.exe / .msi) and macOS Universal (.dmg). See CHANGELOG.md for full release notes."
           releaseDraft: true
           prerelease: false

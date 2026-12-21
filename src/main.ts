@@ -202,19 +202,19 @@ function headerMeta(t: Messages): { title: string; subtitle: string } {
 }
 
 let shellMounted = false;
-let lastWindowTitle = "YTGrab";
+let lastWindowTitle = "OmniGrab";
 let queueRenderTimer: number | null = null;
 
 function updateWindowTitle(): void {
   const active = state.jobs.filter((j) => j.state === "running" || j.state === "queued");
-  let nextTitle = "YTGrab";
+  let nextTitle = "OmniGrab";
   if (active.length > 0) {
     const running = active.find((j) => j.state === "running" && j.percent > 0);
     if (running) {
       const pct = Math.round(running.percent);
-      nextTitle = active.length > 1 ? `${active.length} · ${pct}% · YTGrab` : `${pct}% · YTGrab`;
+      nextTitle = active.length > 1 ? `${active.length} · ${pct}% · OmniGrab` : `${pct}% · OmniGrab`;
     } else {
-      nextTitle = `${active.length} · YTGrab`;
+      nextTitle = `${active.length} · OmniGrab`;
     }
   }
   if (nextTitle !== lastWindowTitle) {
@@ -256,7 +256,7 @@ function ensureShell(): boolean {
           <div class="brand-lockup">
             <div class="brand-tile">${icons.brand(20)}</div>
             <div class="brand-text">
-              <span class="brand-title">YTGrab</span>
+              <span class="brand-title">OmniGrab</span>
               <span class="brand-ver" id="brand-ver">v${escapeHtml(state.info.version)}</span>
             </div>
           </div>

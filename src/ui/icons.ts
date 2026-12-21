@@ -6,7 +6,7 @@ function svg(body: string, size = 16, cls = "icon"): string {
 
 export const icons = {
   brand: (size = 20) =>
-    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 18.5h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.4 13.3A7.5 7.5 0 1 1 16.3 5.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M19.4 13.3V12h-4.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="18.8" cy="5.2" r="1.25" fill="currentColor" opacity="0.85"/></svg>`,
   download: (s = 16) =>
     svg(`<path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>`, s),
   queue: (s = 16) =>

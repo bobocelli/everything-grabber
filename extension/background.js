@@ -1,4 +1,4 @@
-/* YTGrab 5.0 Service Worker (Manifest V3)
+/* OmniGrab 5.1 Service Worker (Manifest V3)
    - Bilingual context menus (Video / MP3 / Image) with notification feedback
    - Ephemeral-safe passive HLS/DASH & media stream observer via chrome.webRequest
    - Site-scoped cookie forwarding for already-permitted domains
@@ -142,7 +142,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     : (info.linkUrl || rawSrc || (tab && tab.url) || "");
 
   if (!/^https?:\/\//i.test(url)) {
-    notify("YTGrab", t.notifNoLink);
+    notify("OmniGrab", t.notifNoLink);
     return;
   }
 
@@ -171,7 +171,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   const r = await post("/add", body);
   notify(
-    "YTGrab",
+    "OmniGrab",
     r.ok ? (body.cookies ? t.notifAddedLogin : t.notifAdded) : r.why
   );
 });
@@ -268,7 +268,7 @@ async function checkForNewerExtension() {
       const r = await fetch(`http://127.0.0.1:${p}/ping`);
       if (!r.ok) continue;
       const d = await r.json();
-      if (d.app !== "ytgrab") continue;
+      if (d.app !== "ytgrab" && d.app !== "omnigrab") continue;
       if (d.ext_version && d.ext_version !== chrome.runtime.getManifest().version) {
         chrome.runtime.reload();
       }

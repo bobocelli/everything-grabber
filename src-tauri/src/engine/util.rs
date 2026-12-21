@@ -97,7 +97,7 @@ pub fn target_dir_for_job(base_dir: &Path, folder_title: Option<&str>, file_coun
     let name = folder_title
         .map(|t| sanitize_filename(t, 120))
         .filter(|s| !s.is_empty() && s != "download")
-        .unwrap_or_else(|| "YTGrab Album".to_string());
+        .unwrap_or_else(|| "OmniGrab Album".to_string());
     base_dir.join(name)
 }
 
@@ -196,7 +196,7 @@ pub fn folder_name_from_url(url_str: &str) -> String {
         "post",
     ];
     let Ok(parsed) = Url::parse(url_str) else {
-        return "YTGrab Album".to_string();
+        return "OmniGrab Album".to_string();
     };
     if let Some(segs) = parsed.path_segments() {
         let parts: Vec<String> = segs
@@ -215,7 +215,7 @@ pub fn folder_name_from_url(url_str: &str) -> String {
     if !host.is_empty() {
         sanitize_filename(&host, 80)
     } else {
-        "YTGrab Album".to_string()
+        "OmniGrab Album".to_string()
     }
 }
 

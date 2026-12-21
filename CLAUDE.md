@@ -1,4 +1,4 @@
-# YTGrab 5.0 — Context for AI Agents
+# OmniGrab 5.1 — Context for AI Agents
 
 Personal native desktop downloader (**Windows** + **macOS Universal**) built with **Tauri v2** (Rust backend + Vanilla TypeScript / Vite frontend + `pnpm`), plus a companion Manifest V3 Chromium browser extension.
 
@@ -33,7 +33,7 @@ Personal native desktop downloader (**Windows** + **macOS Universal**) built wit
     - `bunkr.rs`, `mega.rs`, `yt_post.rs`, `sweep.rs`, `bundle.rs` — native Rust site modules.
     - `cookies.rs` — RAII temp cookie files (deleted immediately after job & purged on startup/exit).
     - `util.rs` — filename sanitization, single-vs-multi folder rule, leftover cleanup, bilingual error humanization.
-- `extension/` — Manifest V3 Chromium extension (`v5.0.0`):
+- `extension/` — Manifest V3 Chromium extension (`v5.1.0`, branded **OmniGrab**):
   - `manifest.json`, `i18n.js`, `background.js` (context menus, `webRequest` HLS/DASH sniffer in `chrome.storage.session`, auto-reload), `scan.js` (HLS/DASH, JSON-LD, high-res images/galleries, SimpCity/XenForo), `popup.{html,css,js}`.
 - `.github/workflows/release.yml` — builds Windows (`.exe`/`.msi`) and macOS Universal (`.dmg`) draft releases on `v*` tags via `tauri-apps/tauri-action@v0`.
 - `PLAN.md` — v5 overhaul blueprint and phase progress log.

@@ -1,10 +1,11 @@
 # Changelog
 
-All notable changes to YTGrab are documented in this file.
+All notable changes to OmniGrab (formerly YTGrab) are documented in this file.
 
 ## [5.1.0] — 2026-12-21
 
 ### Added
+- **Rebrand to OmniGrab & new logo**: renamed the app and companion browser extension from *YTGrab* to **OmniGrab** to reflect full support for videos, audio, images, galleries, and files from 1,800+ sites, with a brand-new sculpted dark `O+G` capture-ring logo across Windows (`.ico`), macOS (`.icns`), system tray/menu bar, in-app sidebar SVG, and browser extension (`16/32/48/128` PNGs). Existing user data (`%APPDATA%\YTGrab` / `~/Library/Application Support/YTGrab`) and extension pairing remain 100% preserved.
 - **Smart engine version check & daily background auto-update**: checks GitHub release tags before downloading so **Update all** skips up-to-date engines, and automatically updates managed `yt-dlp` and `gallery-dl` once per day in the background when no downloads are active (toggleable in Settings).
 - **Optional per-type subfolders**: new Settings toggle to organize loose single files into `Video/`, `Images/`, and `Audio/` subfolders inside the download directory without affecting multi-file albums.
 - **Queue search & site filter**: live search input and host dropdown in Queue with targeted list updates so typing never loses focus during active downloads.

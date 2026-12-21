@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
-  <title>YTGrab</title>
+  <title>OmniGrab</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="brand">
         <div class="logo"><img src="icons/32.png" alt="" width="24" height="24"></div>
         <div class="brand-text">
-          <div class="name">YTGrab</div>
+          <div class="name">OmniGrab</div>
           <div class="sub" id="folder" title="">connecting…</div>
         </div>
       </div>
@@ -21,10 +21,10 @@
         <button type="button" class="icon hidden" id="openFolder" title="Open download folder" aria-label="Open download folder">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
         </button>
-        <button type="button" class="icon hidden" id="openApp" title="Show YTGrab" aria-label="Show YTGrab">
+        <button type="button" class="icon hidden" id="openApp" title="Show OmniGrab" aria-label="Show OmniGrab">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
         </button>
-        <span class="dot" id="dot" title="Connection to YTGrab" aria-hidden="true"></span>
+        <span class="dot" id="dot" title="Connection to OmniGrab" aria-hidden="true"></span>
       </div>
     </header>
 
@@ -33,8 +33,8 @@
       <div class="state-icon offline" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
       </div>
-      <h1 class="state-title" id="offlineTitle">YTGrab isn't running</h1>
-      <p class="state-body" id="offlineBody">Start YTGrab on your PC — it stays in the system tray — then try again.</p>
+      <h1 class="state-title" id="offlineTitle">OmniGrab isn't running</h1>
+      <p class="state-body" id="offlineBody">Start OmniGrab on your PC — it stays in the system tray — then try again.</p>
       <button type="button" class="primary" id="retry">Try again</button>
     </section>
 
@@ -44,7 +44,7 @@
         <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
       </div>
       <h1 class="state-title" id="pairTitle">One-time pairing</h1>
-      <p class="state-body" id="pairBody">In YTGrab open <b>Settings</b> → <b>Pair with extension</b>, then click Connect here within 90 seconds.</p>
+      <p class="state-body" id="pairBody">In OmniGrab open <b>Settings</b> → <b>Pair with extension</b>, then click Connect here within 90 seconds.</p>
       <button type="button" class="primary" id="connect">Connect</button>
       <p class="err hidden" id="pairErr" role="alert"></p>
     </section>

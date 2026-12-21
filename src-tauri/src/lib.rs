@@ -307,13 +307,13 @@ fn reset_extension_token(api_state: State<'_, Arc<ApiServerState>>) -> Result<St
 
 #[cfg(desktop)]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let show_item = MenuItem::with_id(app, "show", "Open YTGrab", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit YTGrab", true, None::<&str>)?;
+    let show_item = MenuItem::with_id(app, "show", "Open OmniGrab", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit OmniGrab", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
-        .tooltip("YTGrab")
+        .tooltip("OmniGrab")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main_window(app),
@@ -537,7 +537,7 @@ pub fn run() {
             reset_extension_token,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building YTGrab application")
+        .expect("error while building OmniGrab application")
         .run(move |_app, event| {
             if let tauri::RunEvent::Exit = event {
                 exit_queue.stop_all();

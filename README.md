@@ -1,8 +1,8 @@
-# YTGrab 5.0
+# OmniGrab 5.1
 
-Fast, native desktop downloader for **Windows** and **macOS** with a companion Chromium browser extension. Paste a link (or send it from your browser), pick a format or files, and download — **no Python, no `.venv`, and no setup scripts required**.
+Fast, native desktop downloader for **Windows** and **macOS** with a companion Chromium browser extension (formerly *YTGrab*). Paste a link (or send it from your browser), pick a format or files, and download — **no Python, no `.venv`, and no setup scripts required**.
 
-YTGrab 5.0 handles videos, audio, high-resolution images, full galleries, file-host albums, Mega folders, YouTube community posts, plain file links, and pages with embedded streams. The interface is fully bilingual (**Italian / English**) and supports both **Liquid Glass Light** and **Sculpted Dark** themes.
+OmniGrab handles videos, audio, high-resolution images, full galleries, file-host albums, Mega folders, YouTube community posts, plain file links, and pages with embedded streams across **1,800+ sites**. The interface is fully bilingual (**Italian / English**) and supports both **Liquid Glass Light** and **Sculpted Dark** themes.
 
 ---
 
@@ -11,43 +11,43 @@ YTGrab 5.0 handles videos, audio, high-resolution images, full galleries, file-h
 Download the latest native installer from **GitHub Releases**:
 
 ### Windows
-1. Download `YTGrab_5.0.0_x64-setup.exe` (or `.msi`) from [Releases](https://github.com/bobocelli/everything-grabber/releases).
+1. Download `OmniGrab_5.1.0_x64-setup.exe` (or `.msi`) from [Releases](https://github.com/bobocelli/everything-grabber/releases).
 2. Run the installer (per-user install, no admin rights needed).
-3. Open **YTGrab** → **Settings → Engines** and install the standalone engines (`yt-dlp`, `gallery-dl`, `ffmpeg`, `aria2c`, optional `deno`) with one click.
+3. Open **OmniGrab** → **Settings → Engines** and install the standalone engines (`yt-dlp`, `gallery-dl`, `ffmpeg`, `aria2c`, optional `deno`) with one click.
 
 ### macOS (Apple Silicon & Intel)
 1. Download the Universal `.dmg` from [Releases](https://github.com/bobocelli/everything-grabber/releases).
-2. Drag **YTGrab.app** into **Applications**.
-3. If macOS Gatekeeper warns on first launch (unsigned personal build), right-click **YTGrab.app → Open**, or run `xattr -cr /Applications/YTGrab.app` once in Terminal.
+2. Drag **OmniGrab.app** into **Applications**.
+3. If macOS Gatekeeper warns on first launch (unsigned personal build), right-click **OmniGrab.app → Open**, or run `xattr -cr /Applications/OmniGrab.app` once in Terminal.
 4. Open **Settings → Engines** to install the standalone engines.
 
-> YTGrab lives in the **system tray** (Windows) or **menu bar** (macOS) when closed so the browser extension can always reach it. Both *Close to tray* and *Start at login* can be toggled in **Settings**.
+> OmniGrab lives in the **system tray** (Windows) or **menu bar** (macOS) when closed so the browser extension can always reach it. Both *Close to tray* and *Start at login* can be toggled in **Settings**.
 
 ---
 
 ## Browser Extension (Chrome, Arc, Edge, Brave)
 
-The unpacked Manifest V3 extension in `extension/` only talks to YTGrab on your own machine (`127.0.0.1`).
+The unpacked Manifest V3 extension in `extension/` only talks to OmniGrab on your own machine (`127.0.0.1`).
 
 1. Open `chrome://extensions` (or your browser's extensions page).
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select the `extension` folder from this repository.
-4. In YTGrab, open **Settings → Browser Extension → Open pairing window (90s)**.
-5. Click the YTGrab toolbar icon → **Connect**. Done.
+4. In OmniGrab, open **Settings → Browser Extension → Open pairing window (90s)**.
+5. Click the OmniGrab toolbar icon → **Connect**. Done.
 
 **What the extension adds:**
 - **Shortcut**: `Ctrl+Shift+Y` opens the popup from any tab.
 - **Smart page scan**: detects live **HLS / DASH** streams (via `webRequest` + page scan), direct video/audio files, **high-res images & galleries** (`srcset`, `=s0`, `name=orig`), embedded players, and **SimpCity / XenForo** posts, pages, and threads.
-- **Site-scoped login handoff**: on login-walled or bot-checked sites, click **Allow** once for that domain so YTGrab receives your browser cookies for that download only. Temporary cookie files are deleted immediately after each job and purged on startup/exit.
+- **Site-scoped login handoff**: on login-walled or bot-checked sites, click **Allow** once for that domain so OmniGrab receives your browser cookies for that download only. Temporary cookie files are deleted immediately after each job and purged on startup/exit.
 - **Save with Chrome**: lets the browser itself download direct media files from strict bot-checked sites.
-- **Right-click menu**: *Send to YTGrab (Video)*, *(MP3)*, and *(Image)*.
+- **Right-click menu**: *Send to OmniGrab (Video)*, *(MP3)*, and *(Image)*.
 - **Auto-sync**: matches the desktop app's language (IT/EN) and reloads itself automatically when the extension version bumps.
 
 ---
 
-## What YTGrab Downloads
+## What OmniGrab Downloads
 
-| Source | How YTGrab handles it |
+| Source | How OmniGrab handles it |
 |---|---|
 | **YouTube & 1,800+ video sites** | Standalone `yt-dlp` with structured progress, format presets, and playlist picker. |
 | **Images, galleries & social profiles** | Standalone `gallery-dl` + parallel Rust fetcher for X/Twitter, Instagram, Erome, Kemono, jpg5, imgbox, GoFile, Pixeldrain, and hundreds more. |
@@ -80,14 +80,14 @@ The unpacked Manifest V3 extension in `extension/` only talks to YTGrab on your 
 - Files already present in the destination folder are skipped cleanly.
 
 **Respectful limits:**
-- YTGrab does not bypass Cloudflare/bot checks, rate limits, or Mega's free transfer quota — use your browser session via the extension instead.
+- OmniGrab does not bypass Cloudflare/bot checks, rate limits, or Mega's free transfer quota — use your browser session via the extension instead.
 - Instagram downloads are serialized (one job at a time) to avoid account throttling.
 
 ---
 
 ## Where Things Live
 
-- **App data** (`config.json`, `stats.json`, `queue.json`):
+- **App data** (`config.json`, `stats.json`, `queue.json` — kept under `YTGrab` for seamless upgrade compatibility):
   - Windows: `%APPDATA%\YTGrab\`
   - macOS: `~/Library/Application Support/YTGrab/`
 - **Standalone engines** (`yt-dlp`, `gallery-dl`, `ffmpeg`, `ffprobe`, `aria2c`, `deno`):

@@ -1,4 +1,4 @@
-/* YTGrab 5.0 Popup — Liquid Glass / Sculpted Dark remote control for 127.0.0.1,
+/* OmniGrab 5.1 Popup — Liquid Glass / Sculpted Dark remote control for 127.0.0.1,
    bilingual (IT/EN), HLS/DASH + high-res image/gallery scanner, site-scoped login,
    and Save with Chrome fallback. */
 
@@ -129,7 +129,7 @@ async function findApp() {
     port = p;
     try {
       const r = await req("/ping", { ms: 700, auth: false });
-      if (r.ok && r.data.app === "ytgrab") {
+      if (r.ok && (r.data.app === "ytgrab" || r.data.app === "omnigrab")) {
         await chrome.storage.local.set({ port: p });
         if (r.data.ext_version && chrome.runtime && chrome.runtime.getManifest) {
           const cur = chrome.runtime.getManifest().version;
@@ -646,7 +646,7 @@ $("saveChrome").addEventListener("click", async () => {
   try {
     await chrome.downloads.download({
       url: src.url,
-      filename: `YTGrab/${baseName}.${ext}`,
+      filename: `OmniGrab/${baseName}.${ext}`,
       conflictAction: "uniquify",
     });
     flash(t().chromeSaved);

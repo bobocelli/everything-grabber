@@ -791,7 +791,7 @@ fn resolve_github_asset_url(repo: &str, contains: &str, suffix: &str) -> Result<
         "-H",
         "Accept: application/vnd.github+json",
         "-H",
-        "User-Agent: YTGrab/5.0",
+        "User-Agent: OmniGrab/5.1",
         &api_url,
     ]);
     #[cfg(target_os = "windows")]
@@ -1154,7 +1154,7 @@ pub fn fetch_latest_github_tag(repo: &str) -> Result<String, String> {
         "--max-time",
         "8",
         "-H",
-        "User-Agent: YTGrab/5.1",
+        "User-Agent: OmniGrab/5.1",
         &url,
     ]);
     #[cfg(target_os = "windows")]

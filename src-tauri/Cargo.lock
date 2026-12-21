@@ -2664,6 +2664,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "omnigrab"
+version = "5.1.0"
+dependencies = [
+ "aes",
+ "axum",
+ "base64 0.22.1",
+ "cbc",
+ "chrono",
+ "ctr",
+ "futures-util",
+ "rand 0.8.8",
+ "regex",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-process",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "tokio",
+ "url",
+ "zip 2.6.1",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5532,35 +5561,6 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
-]
-
-[[package]]
-name = "ytgrab"
-version = "5.1.0"
-dependencies = [
- "aes",
- "axum",
- "base64 0.22.1",
- "cbc",
- "chrono",
- "ctr",
- "futures-util",
- "rand 0.8.8",
- "regex",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-process",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "tokio",
- "url",
- "zip 2.6.1",
 ]
 
 [[package]]

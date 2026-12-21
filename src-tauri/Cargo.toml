@@ -1,12 +1,12 @@
 [package]
-name = "ytgrab"
+name = "omnigrab"
 version = "5.1.0"
-description = "YTGrab — Fast video, audio, image and gallery downloader"
+description = "OmniGrab — Fast video, audio, image, gallery and file downloader"
 authors = ["bobocelli"]
 edition = "2024"
 
 [lib]
-name = "ytgrab_lib"
+name = "omnigrab_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

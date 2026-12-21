@@ -148,7 +148,8 @@ fn is_authed(headers: &HeaderMap, state: &ApiServerState) -> bool {
         return false;
     }
     let got = headers
-        .get("x-ytgrab-token")
+        .get("x-omnigrab-token")
+        .or_else(|| headers.get("x-ytgrab-token"))
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     constant_time_eq(got.as_bytes(), expected.as_bytes())
@@ -180,7 +181,7 @@ fn json_response(status: StatusCode, origin: &str, body: Value) -> Response {
     }
     hdrs.insert(
         HeaderName::from_static("access-control-allow-headers"),
-        HeaderValue::from_static("Content-Type, X-YTGrab-Token"),
+        HeaderValue::from_static("Content-Type, X-OmniGrab-Token, X-YTGrab-Token"),
     );
     hdrs.insert(
         HeaderName::from_static("access-control-allow-methods"),
@@ -210,8 +211,9 @@ async fn handle_ping(
         origin_of(&headers),
         json!({
             "app": "ytgrab",
+            "brand": "OmniGrab",
             "version": env!("CARGO_PKG_VERSION"),
-            "ext_version": "5.0.0",
+            "ext_version": "5.1.0",
             "pairing": state.pairing_left() > 0,
         }),
     )
@@ -253,7 +255,7 @@ async fn handle_pair(
         return json_response(
             StatusCode::FORBIDDEN,
             origin,
-            json!({ "error": "pairing is closed — click Pair in YTGrab Settings first" }),
+            json!({ "error": "pairing is closed — click Pair in OmniGrab Settings first" }),
         );
     }
     (state.callbacks.on_paired)();
