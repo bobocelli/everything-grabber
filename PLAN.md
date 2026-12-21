@@ -4,7 +4,7 @@
 > 1. **Rename the chat at the start** to match the phase/task being worked on (e.g. `Chat 4 — New UI, UX & Bilingual Copy (IT/EN)`).
 > 2. **Read only this file (`PLAN.md`)** plus the 2–4 files relevant to its phase. Development happens on Git branch **`v5`** (`main` stays untouched with v4 until Chat 6). Legacy Python/bat files are already removed from `v5`; if you need to port a site-specific algorithm (e.g. Bunkr signing, Mega AES-CTR, YouTube post, SimpCity/XenForo selectors), inspect only the specific function from `main` via `git show main:ytgrab.pyw` (never read all 9,520 lines).
 > 3. **Verify end-to-end before saying "done"**: never rely solely on `cargo test` / `pnpm build` — also run real functional checks (e.g. live HTTP/API requests, real download/file-system flow, or launching and inspecting the UI/extension) to confirm everything actually works.
-> 4. **Close every phase cleanly**: update the **Progress Log** below, commit the changes on branch `v5`, and **always give the user the ready-to-paste prompt for the next chat** at the end of the final reply.
+> 4. **Close every phase cleanly**: update the **Progress Log** below, **commit and push** the changes on branch `v5` (`git push`), and **always give the user the ready-to-paste prompt for the next chat** at the end of the final reply.
 
 ---
 
@@ -110,9 +110,9 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
 - **To start Chat 3**:
   > Leggi `PLAN.md` e procedi con la **Chat 3 — Core Download Engine & Local Extension API**. Siamo sul branch `v5`: per consultare singole funzioni legacy (es. Bunkr, Mega, YouTube post) usa `git show main:ytgrab.pyw` solo sulle righe necessarie, mai per intero. Alla fine aggiorna `PLAN.md`.
 - **To start Chat 4**:
-  > Rinomina questa chat come `Chat 4 — New UI, UX & Bilingual Copy (IT/EN)`, leggi `PLAN.md` e `D:\omniconverter\DESIGN.md`, poi procedi con la **Chat 4 — New UI, UX & Bilingual Copy (IT/EN)**. Alla fine aggiorna `PLAN.md`.
+  > Rinomina questa chat come `Chat 4 — New UI, UX & Bilingual Copy (IT/EN)`, leggi `PLAN.md` e `D:\omniconverter\DESIGN.md`, poi procedi con la **Chat 4 — New UI, UX & Bilingual Copy (IT/EN)**. Prima di concludere verifica il funzionamento reale dell'interfaccia, aggiorna `PLAN.md`, fai commit e push su `v5` e dammi il prompt per la Chat 5.
 - **To start Chat 5**:
-  > Rinomina questa chat come `Chat 5 — Browser Extension Overhaul`, leggi `PLAN.md` e i file in `extension/`, poi procedi con la **Chat 5 — Browser Extension Overhaul**. Alla fine aggiorna `PLAN.md`.
+  > Rinomina questa chat come `Chat 5 — Browser Extension Overhaul`, leggi `PLAN.md` e i file in `extension/`, poi procedi con la **Chat 5 — Browser Extension Overhaul**. Prima di concludere verifica il funzionamento reale dell'estensione, aggiorna `PLAN.md`, fai commit e push su `v5` e dammi il prompt per la Chat 6.
 - **To start Chat 6**:
   > Rinomina questa chat come `Chat 6 — Polish, Real-Site Testing, Docs & Release Merge`, leggi `PLAN.md` e procedi con la **Chat 6 — Polish, Cleanup & Docs**. Ecco i bug/note dai miei test: [incolla qui eventuali note].
 
