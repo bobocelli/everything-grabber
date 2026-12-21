@@ -93,7 +93,6 @@ pub struct AppConfig {
     pub format: String,
     pub playlist: bool,
     pub cookies: String,
-    pub geometry: String,
     pub token: String,
     pub tray: bool,
     pub autostart: bool,
@@ -102,15 +101,13 @@ pub struct AppConfig {
     pub clean_on_stop: bool,
     pub pick_files: bool,
     pub yt_client: String,
-    pub impersonate_hosts: Vec<String>,
-    pub see_through: bool,
     pub auto_update: bool,
     pub last_update_check: f64,
-    pub update_pending: bool,
 
-    // v5.0 additions
+    // v5.0+ additions
     pub language: String,
     pub theme: String,
+    pub type_subfolders: bool,
     pub engine_paths: BTreeMap<String, String>,
 
     // Preserve unknown/legacy keys without data loss
@@ -125,7 +122,6 @@ impl Default for AppConfig {
             format: default_format(),
             playlist: false,
             cookies: default_cookies(),
-            geometry: String::new(),
             token: String::new(),
             tray: default_true(),
             autostart: false,
@@ -134,13 +130,11 @@ impl Default for AppConfig {
             clean_on_stop: default_true(),
             pick_files: default_true(),
             yt_client: default_yt_client(),
-            impersonate_hosts: Vec::new(),
-            see_through: default_true(),
             auto_update: default_true(),
             last_update_check: 0.0,
-            update_pending: false,
             language: default_language(),
             theme: default_theme(),
+            type_subfolders: false,
             engine_paths: BTreeMap::new(),
             extra: BTreeMap::new(),
         }
@@ -259,6 +253,8 @@ mod tests {
         assert_eq!(cfg.parallel, 4);
         assert_eq!(cfg.language, "auto");
         assert_eq!(cfg.theme, "auto");
+        assert!(!cfg.type_subfolders);
+        assert!(cfg.auto_update);
         assert_eq!(
             cfg.extra.get("legacy_custom_key").and_then(|v| v.as_str()),
             Some("keep-me")

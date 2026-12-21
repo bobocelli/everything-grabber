@@ -101,6 +101,69 @@ pub fn target_dir_for_job(base_dir: &Path, folder_title: Option<&str>, file_coun
     base_dir.join(name)
 }
 
+/// Fixed subfolder name for optional per-type organization of single files.
+/// Uses fixed English names so switching app language never creates duplicate folders.
+pub fn type_subfolder_name(kind: MediaKind) -> Option<&'static str> {
+    match kind {
+        MediaKind::Video => Some("Video"),
+        MediaKind::Image | MediaKind::Gif => Some("Images"),
+        MediaKind::Audio => Some("Audio"),
+        MediaKind::File | MediaKind::Other => None,
+    }
+}
+
+/// Move a loose single file in `base_dir` into `base_dir/<Video|Images|Audio>/`.
+/// Leaves multi-file album folders and non-media files untouched.
+pub fn organize_single_file_by_type(base_dir: &Path, saved_path: &Path) -> Option<(PathBuf, PathBuf)> {
+    if !saved_path.is_file() {
+        return None;
+    }
+    // Only organize files that landed directly in `base_dir` (never move files out of album folders).
+    if saved_path.parent() != Some(base_dir) {
+        return None;
+    }
+    let ext = saved_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
+    let sub = type_subfolder_name(media_kind_from_ext(ext))?;
+    let dest_dir = base_dir.join(sub);
+    fs::create_dir_all(&dest_dir).ok()?;
+
+    let file_name = saved_path.file_name()?.to_string_lossy().to_string();
+    let mut target = dest_dir.join(&file_name);
+
+    if target.exists() {
+        let src_len = fs::metadata(saved_path).map(|m| m.len()).ok();
+        let dst_len = fs::metadata(&target).map(|m| m.len()).ok();
+        if src_len.is_some() && src_len == dst_len {
+            let _ = fs::remove_file(saved_path);
+            return Some((dest_dir, target));
+        }
+        let (stem, ext_clean) = split_name(&file_name, "");
+        let mut idx = 2usize;
+        loop {
+            let candidate_name = if ext_clean.is_empty() {
+                format!("{stem} ({idx})")
+            } else {
+                format!("{stem} ({idx}).{ext_clean}")
+            };
+            let candidate = dest_dir.join(candidate_name);
+            if !candidate.exists() {
+                target = candidate;
+                break;
+            }
+            idx += 1;
+        }
+    }
+
+    if fs::rename(saved_path, &target).is_err() {
+        fs::copy(saved_path, &target).ok()?;
+        let _ = fs::remove_file(saved_path);
+    }
+    Some((dest_dir, target))
+}
+
 /// Extract a readable host without leading `www.`.
 pub fn host_of(url_str: &str) -> String {
     Url::parse(url_str)
@@ -498,5 +561,52 @@ mod tests {
         assert!(it_mega.contains("Limite gratuito di Mega"));
         let en_cf = humanize_error("Cloudflare Turnstile challenge", "en");
         assert!(en_cf.contains("Save with Chrome"));
+    }
+
+    #[test]
+    fn organizes_loose_single_files_into_type_subfolders() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("ytgrab-type-sub-{nanos}"));
+        fs::create_dir_all(&base).unwrap();
+
+        let vid = base.join("clip.mp4");
+        let img = base.join("photo.jpg");
+        let aud = base.join("track.mp3");
+        let doc = base.join("archive.zip");
+        fs::write(&vid, b"video-bytes").unwrap();
+        fs::write(&img, b"image-bytes").unwrap();
+        fs::write(&aud, b"audio-bytes").unwrap();
+        fs::write(&doc, b"zip-bytes").unwrap();
+
+        let (v_dir, v_file) = organize_single_file_by_type(&base, &vid).unwrap();
+        assert_eq!(v_dir, base.join("Video"));
+        assert_eq!(v_file, base.join("Video").join("clip.mp4"));
+        assert!(v_file.is_file());
+        assert!(!vid.exists());
+
+        let (i_dir, i_file) = organize_single_file_by_type(&base, &img).unwrap();
+        assert_eq!(i_dir, base.join("Images"));
+        assert!(i_file.is_file());
+
+        let (a_dir, a_file) = organize_single_file_by_type(&base, &aud).unwrap();
+        assert_eq!(a_dir, base.join("Audio"));
+        assert!(a_file.is_file());
+
+        // Non-media files remain in base_dir
+        assert!(organize_single_file_by_type(&base, &doc).is_none());
+        assert!(doc.is_file());
+
+        // Album files already in a subfolder remain untouched
+        let album_dir = base.join("My Album");
+        fs::create_dir_all(&album_dir).unwrap();
+        let album_img = album_dir.join("01.png");
+        fs::write(&album_img, b"album-img").unwrap();
+        assert!(organize_single_file_by_type(&base, &album_img).is_none());
+        assert!(album_img.is_file());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

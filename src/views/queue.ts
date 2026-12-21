@@ -9,7 +9,64 @@ export type QueueFilter = "all" | "active" | "done" | "error";
 export interface QueueViewState {
   jobs: QueueJob[];
   filter: QueueFilter;
+  search: string;
+  hostFilter: string;
   expandedLogIds: Set<number>;
+}
+
+function filterQueueJobs(state: QueueViewState): QueueJob[] {
+  const q = state.search.trim().toLowerCase();
+  const host = state.hostFilter.trim().toLowerCase();
+
+  return state.jobs.filter((j) => {
+    if (state.filter === "active" && j.state !== "running" && j.state !== "queued") {
+      return false;
+    }
+    if (state.filter === "done" && j.state !== "done") {
+      return false;
+    }
+    if (state.filter === "error" && j.state !== "error" && j.state !== "cancelled") {
+      return false;
+    }
+    if (host && j.host.toLowerCase() !== host) {
+      return false;
+    }
+    if (q) {
+      const hay = `${j.title} ${j.url} ${j.host} ${j.format}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export function renderQueueList(state: QueueViewState, t: Messages): string {
+  const filtered = filterQueueJobs(state);
+
+  if (state.jobs.length === 0) {
+    return `
+      <div class="empty-state">
+        <div class="empty-icon-badge">${icons.queue(22)}</div>
+        <h3 class="empty-title">${escapeHtml(t.queue.emptyTitle)}</h3>
+        <p class="empty-desc">${escapeHtml(t.queue.emptyBody)}</p>
+      </div>
+    `;
+  }
+  if (filtered.length === 0) {
+    return `
+      <div class="empty-state">
+        <p class="empty-desc">${escapeHtml(t.queue.emptyFiltered)}</p>
+      </div>
+    `;
+  }
+  return `<div class="job-list">
+    ${filtered
+      .map((j) =>
+        renderJobCard(j, t, {
+          expandedLogs: state.expandedLogIds.has(j.id),
+        }),
+      )
+      .join("")}
+  </div>`;
 }
 
 export function renderQueueView(state: QueueViewState, t: Messages): string {
@@ -20,12 +77,9 @@ export function renderQueueView(state: QueueViewState, t: Messages): string {
     error: state.jobs.filter((j) => j.state === "error" || j.state === "cancelled").length,
   };
 
-  const filtered = state.jobs.filter((j) => {
-    if (state.filter === "active") return j.state === "running" || j.state === "queued";
-    if (state.filter === "done") return j.state === "done";
-    if (state.filter === "error") return j.state === "error" || j.state === "cancelled";
-    return true;
-  });
+  const hosts = Array.from(
+    new Set(state.jobs.map((j) => j.host.trim()).filter((h) => h.length > 0)),
+  ).sort((a, b) => a.localeCompare(b));
 
   const hasFinished = state.jobs.some(
     (j) => j.state === "done" || j.state === "error" || j.state === "cancelled",
@@ -38,32 +92,42 @@ export function renderQueueView(state: QueueViewState, t: Messages): string {
     </button>
   `;
 
-  let listHtml = "";
-  if (state.jobs.length === 0) {
-    listHtml = `
-      <div class="empty-state">
-        <div class="empty-icon-badge">${icons.queue(22)}</div>
-        <h3 class="empty-title">${escapeHtml(t.queue.emptyTitle)}</h3>
-        <p class="empty-desc">${escapeHtml(t.queue.emptyBody)}</p>
-      </div>
-    `;
-  } else if (filtered.length === 0) {
-    listHtml = `
-      <div class="empty-state">
-        <p class="empty-desc">${escapeHtml(t.queue.emptyFiltered)}</p>
-      </div>
-    `;
-  } else {
-    listHtml = `<div class="job-list">
-      ${filtered
-        .map((j) =>
-          renderJobCard(j, t, {
-            expandedLogs: state.expandedLogIds.has(j.id),
-          }),
-        )
-        .join("")}
-    </div>`;
-  }
+  const searchBarHtml =
+    state.jobs.length > 0
+      ? `<div class="queue-search-row">
+           <div class="queue-search-wrap">
+             <span class="queue-search-icon">${icons.search(14)}</span>
+             <input
+               type="search"
+               id="queue-search-input"
+               class="queue-search-input"
+               value="${escapeHtml(state.search)}"
+               placeholder="${escapeHtml(t.queue.searchPlaceholder)}"
+               aria-label="${escapeHtml(t.queue.searchPlaceholder)}"
+             />
+             <button
+               type="button"
+               id="queue-search-clear"
+               class="queue-search-clear"
+               aria-label="${escapeHtml(t.queue.clearSearch)}"
+               ${state.search ? "" : 'style="display:none;"'}
+             >${icons.x(13)}</button>
+           </div>
+           ${
+             hosts.length >= 2
+               ? `<select id="queue-host-filter" class="select-input" aria-label="${escapeHtml(t.queue.allHosts)}">
+                    <option value="" ${state.hostFilter === "" ? "selected" : ""}>${escapeHtml(t.queue.allHosts)}</option>
+                    ${hosts
+                      .map(
+                        (h) =>
+                          `<option value="${escapeHtml(h)}" ${state.hostFilter === h ? "selected" : ""}>${escapeHtml(h)}</option>`,
+                      )
+                      .join("")}
+                  </select>`
+               : ""
+           }
+         </div>`
+      : "";
 
   return `
     <div class="filter-bar">
@@ -83,6 +147,10 @@ export function renderQueueView(state: QueueViewState, t: Messages): string {
       </div>
     </div>
 
-    ${listHtml}
+    ${searchBarHtml}
+
+    <div id="queue-list-region">
+      ${renderQueueList(state, t)}
+    </div>
   `;
 }

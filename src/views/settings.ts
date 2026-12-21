@@ -17,6 +17,10 @@ export interface SettingsViewState {
   engineProgress: Map<string, EngineInstallProgress>;
   apiStatus: ApiStatus;
   cleaningLeftovers: boolean;
+  updaterConfigured: boolean;
+  checkingUpdate: boolean;
+  availableUpdateVersion: string | null;
+  installingUpdate: boolean;
 }
 
 const YT_CLIENTS = ["Auto", "Web", "Android", "iOS", "TV"];
@@ -232,6 +236,19 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
 
         <div class="setting-row">
           <div class="setting-info">
+            <label for="set-type-subfolders" class="setting-label">${escapeHtml(t.settings.typeSubfolders)}</label>
+            <span class="setting-hint">${escapeHtml(t.settings.typeSubfoldersHint)}</span>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="set-type-subfolders" ${state.config.type_subfolders ? "checked" : ""} />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
             <label for="set-clean-stop" class="setting-label">${escapeHtml(t.settings.cleanOnStop)}</label>
             <span class="setting-hint">${escapeHtml(t.settings.cleanOnStopHint)}</span>
           </div>
@@ -284,7 +301,21 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
           <button type="button" class="btn-subtle" id="set-refresh-engines">${icons.retry(13)} ${escapeHtml(t.settings.refreshEngines)}</button>
         </div>
       </div>
-      <div class="card settings-card">${enginesHtml}</div>
+      <div class="card settings-card">
+        <div class="setting-row">
+          <div class="setting-info">
+            <label for="set-auto-update-engines" class="setting-label">${escapeHtml(t.settings.autoUpdateEngines)}</label>
+            <span class="setting-hint">${escapeHtml(t.settings.autoUpdateEnginesHint)}</span>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input type="checkbox" id="set-auto-update-engines" ${state.config.auto_update ? "checked" : ""} />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+        ${enginesHtml}
+      </div>
     </div>
 
     <div class="settings-group">
@@ -339,6 +370,30 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
               <input type="checkbox" id="set-autostart" ${state.config.autostart ? "checked" : ""} />
               <span class="switch-track"></span>
             </label>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">${escapeHtml(t.settings.appUpdates)}</span>
+            <span class="setting-hint">${escapeHtml(
+              state.availableUpdateVersion
+                ? t.settings.appUpdateAvailable(state.availableUpdateVersion)
+                : state.updaterConfigured
+                  ? t.settings.appUpdatesHint
+                  : t.settings.appUpdatesNotConfigured,
+            )}</span>
+          </div>
+          <div class="setting-control">
+            ${
+              state.availableUpdateVersion
+                ? `<button type="button" class="btn-fluent-primary" id="set-install-app-update" ${state.installingUpdate ? "disabled" : ""}>
+                     ${icons.download(14)} ${escapeHtml(state.installingUpdate ? t.settings.installingAppUpdate : t.settings.installAppUpdate(state.availableUpdateVersion))}
+                   </button>`
+                : `<button type="button" class="btn-subtle" id="set-check-app-update" ${!state.updaterConfigured || state.checkingUpdate ? "disabled" : ""}>
+                     ${icons.retry(13)} ${escapeHtml(state.checkingUpdate ? t.settings.checkingAppUpdate : t.settings.checkAppUpdate)}
+                   </button>`
+            }
           </div>
         </div>
 

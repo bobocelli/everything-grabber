@@ -72,6 +72,9 @@ export interface Messages {
     filterActive: string;
     filterDone: string;
     filterError: string;
+    searchPlaceholder: string;
+    allHosts: string;
+    clearSearch: string;
     stopAll: string;
     clearFinished: string;
     emptyTitle: string;
@@ -148,13 +151,8 @@ export interface Messages {
     weeklySubtitle: string;
     topSitesTitle: string;
     topSitesEmpty: string;
-    gemsTitle: string;
-    gemsUnlocked: (owned: number, total: number) => string;
-    gemLocked: string;
-    gemOwned: string;
     emptyStateTitle: string;
     emptyStateBody: string;
-    gems: Record<string, { name: string; how: string }>;
   };
   settings: {
     title: string;
@@ -184,6 +182,8 @@ export interface Messages {
     pickFilesHint: string;
     playlistDefault: string;
     playlistDefaultHint: string;
+    typeSubfolders: string;
+    typeSubfoldersHint: string;
     cleanOnStop: string;
     cleanOnStopHint: string;
     cleanupNow: string;
@@ -199,6 +199,11 @@ export interface Messages {
     enginesHint: string;
     refreshEngines: string;
     updateAllEngines: string;
+    autoUpdateEngines: string;
+    autoUpdateEnginesHint: string;
+    enginesAllUpToDate: string;
+    enginesUpdatedList: (names: string) => string;
+    enginesAutoUpdatedToast: (names: string) => string;
     engineRequired: string;
     engineOptional: string;
     engineMissing: string;
@@ -226,6 +231,15 @@ export interface Messages {
     autostartHint: string;
     appDataFolder: string;
     openAppData: string;
+    appUpdates: string;
+    appUpdatesHint: string;
+    appUpdatesNotConfigured: string;
+    checkAppUpdate: string;
+    checkingAppUpdate: string;
+    appUpToDate: string;
+    appUpdateAvailable: (version: string) => string;
+    installAppUpdate: (version: string) => string;
+    installingAppUpdate: string;
     savedToast: string;
   };
   common: {

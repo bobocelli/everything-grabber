@@ -1085,6 +1085,68 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+.queue-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.queue-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+}
+
+.queue-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-tertiary);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.queue-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 32px 0 33px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.queue-search-input:focus {
+  outline: none;
+  border-color: var(--fluent-accent);
+  box-shadow: 0 0 0 3px var(--fluent-focus-ring);
+}
+
+.queue-search-clear {
+  position: absolute;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.queue-search-clear:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
 .job-list {
   display: flex;
   flex-direction: column;

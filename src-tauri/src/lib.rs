@@ -9,7 +9,7 @@ use config::{AppConfig, ConfigStore};
 use engine::queue::{QueueJob, QueueManager};
 use engine::util::CleanupReport;
 use engine::{JobExtras, ProbeResult, AVAILABLE_FORMATS};
-use engines::{EngineInstallProgress, EngineManager, EngineStatus};
+use engines::{EngineInstallProgress, EngineManager, EngineStatus, EngineUpdateResult};
 use serde::Serialize;
 use stats::{StatsSnapshot, StatsStore};
 use std::sync::Arc;
@@ -109,6 +109,33 @@ async fn install_engine(
     })
     .await
     .map_err(|e| format!("Engine install task failed: {e}"))?
+}
+
+#[tauri::command]
+async fn update_engine_if_needed(
+    app: tauri::AppHandle,
+    engines: State<'_, Arc<EngineManager>>,
+    engine_id: String,
+) -> Result<EngineUpdateResult, String> {
+    let mgr = Arc::clone(&engines);
+    tauri::async_runtime::spawn_blocking(move || {
+        mgr.update_if_needed(&engine_id, |progress: EngineInstallProgress| {
+            let _ = app.emit("engine-install-progress", progress);
+        })
+    })
+    .await
+    .map_err(|e| format!("Engine update task failed: {e}"))?
+}
+
+#[tauri::command]
+fn has_updater_configured(app: tauri::AppHandle) -> bool {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|v| v.get("pubkey"))
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| !s.trim().is_empty())
 }
 
 #[tauri::command]
@@ -347,6 +374,9 @@ pub fn run() {
     let exit_queue = Arc::clone(&queue_manager);
     let setup_queue = Arc::clone(&queue_manager);
     let setup_config = Arc::clone(&config_store);
+    let bg_engines = Arc::clone(&engine_manager);
+    let bg_queue = Arc::clone(&queue_manager);
+    let bg_config = Arc::clone(&config_store);
 
     let builder = tauri::Builder::default()
         .manage(config_store)
@@ -400,6 +430,57 @@ pub fn run() {
             api::spawn_api_server(Arc::clone(&api_state));
             app.manage(api_state);
 
+            // Daily background engine auto-updater (yt-dlp & gallery-dl) when idle.
+            let bg_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                const DAY_SECS: f64 = 86_400.0;
+                tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                loop {
+                    let cfg = bg_config.get();
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs_f64())
+                        .unwrap_or(0.0);
+
+                    if cfg.auto_update
+                        && now - cfg.last_update_check >= DAY_SECS
+                        && bg_queue.active_count() == 0
+                    {
+                        let _ = bg_config.update(|c| c.last_update_check = now);
+                        let mgr = Arc::clone(&bg_engines);
+                        let handle_clone = bg_handle.clone();
+                        let updated: Vec<String> = tauri::async_runtime::spawn_blocking(move || {
+                            let mut changed = Vec::new();
+                            for id in ["yt-dlp", "gallery-dl"] {
+                                let is_managed = mgr
+                                    .resolve(id)
+                                    .is_some_and(|r| r.source == "managed");
+                                if !is_managed {
+                                    continue;
+                                }
+                                let h = handle_clone.clone();
+                                if let Ok(res) = mgr.update_if_needed(id, move |progress| {
+                                    let _ = h.emit("engine-install-progress", progress);
+                                }) {
+                                    if res.updated {
+                                        changed.push(res.status.name);
+                                    }
+                                }
+                            }
+                            changed
+                        })
+                        .await
+                        .unwrap_or_default();
+
+                        if !updated.is_empty() {
+                            let _ = bg_handle.emit("engines-auto-updated", updated);
+                        }
+                    }
+
+                    tokio::time::sleep(std::time::Duration::from_secs(6 * 3600)).await;
+                }
+            });
+
             #[cfg(desktop)]
             {
                 let has_updater_pubkey = app
@@ -433,6 +514,8 @@ pub fn run() {
             get_stats,
             list_engines,
             install_engine,
+            update_engine_if_needed,
+            has_updater_configured,
             cancel_engine_install,
             uninstall_engine,
             set_engine_path,

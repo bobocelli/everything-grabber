@@ -131,12 +131,19 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
   - **Startup speed**: Added `< 1ms` `list_statuses_fast()` + parallel `std::thread::scope` version probing with in-memory cache in `src-tauri/src/engines.rs`, made `list_engines` async (`spawn_blocking`), skipped `tauri_plugin_updater` init when `pubkey` is empty, made `bootstrap()` render immediately without blocking on subprocesses, and made Stats loading lazy.
   - **Runtime smoothness**: Kept app shell mounted once, eliminated full-DOM rebuilds while typing in `#url-input`, throttled `queue-updated` refreshes (150ms) with targeted `#home-live-region` patching, and added live progress in the window title.
   - **UX/UI wins**: 1-click "Download now" in clipboard banner, mode-filtered format dropdown on Home (hidden for Images), full keyboard shortcuts (`Ctrl+1..4`, `Ctrl+L`, `Ctrl+Shift+V`, `Esc`), double-click on completed cards to open folder, Copy Link & Copy Error buttons, 1-click "Update all" engines in Settings, collapsible Advanced section (`yt_client` + `cookies`), streamlined Stats view (renamed from Profile, removed gamified Gemstones UI while keeping `stats.json` compatible), and removed unused `android/` and `ios/` icon folders.
+- **2026-12-21 (v5.1.0 — Background Engine Auto-Update, Per-Type Subfolders, Queue Search & Updater UI)**:
+  - **Smart engine version check & daily background auto-update**: Added lightweight GitHub release redirect tag checking (`fetch_latest_github_tag` + `versions_match`) and `update_if_needed` in `src-tauri/src/engines.rs` so "Update all" and daily idle background checks (`yt-dlp` & `gallery-dl` every 24h when queue is idle, controlled by `auto_update` toggle in Settings) skip re-downloading already up-to-date engines. Emits `engines-auto-updated` toast when updated in background.
+  - **Optional per-type subfolders**: Added `type_subfolders` toggle in Settings + `organize_single_file_by_type` in `src-tauri/src/engine/util.rs` & `queue.rs` to route loose single files into fixed `Video/`, `Images/`, `Audio/` folders inside `download_dir` without touching multi-file album folders or duplicating folders on language switch.
+  - **Queue search & host filter**: Added live search input + clear button + site/host filter dropdown in `src/views/queue.ts`, with targeted `#queue-list-region` DOM patching so typing never loses focus during active downloads.
+  - **In-app updater UI & config cleanup**: Added startup silent update check + Settings "Check for updates / Install" controls (automatically active once `plugins.updater.pubkey` is configured). Removed unused legacy v4 fields from explicit `AppConfig` (preserved automatically via `#[serde(flatten)] extra`) and dead Gemstones i18n strings.
+  - Verified `pnpm build` and `cargo test --lib` (22/22 passing).
 
 ---
 
 ## 6. Post-5.0 Roadmap (`v5.1+`)
 
-- [ ] **Automatic background engine updates**: check `yt-dlp` and `gallery-dl` once per day when idle and update seamlessly without interrupting active downloads.
-- [ ] **Optional per-type subfolders**: optional setting to route single files into `Video/`, `Images/`, `Audio/` inside the download folder.
-- [ ] **Queue search & host filter**: quick search box in Queue to filter downloads by title or domain.
-- [ ] **Signed in-app auto-updates**: generate Tauri updater keypair (`pnpm tauri signer generate`), set `plugins.updater.pubkey` + `createUpdaterArtifacts: true`, and configure GitHub repo secrets.
+- [x] **Automatic background engine updates**: check `yt-dlp` and `gallery-dl` once per day when idle and update seamlessly without interrupting active downloads.
+- [x] **Optional per-type subfolders**: optional setting to route single files into `Video/`, `Images/`, `Audio/` inside the download folder.
+- [x] **Queue search & host filter**: quick search box and host filter in Queue to filter downloads by title, URL, or domain without losing focus.
+- [ ] **Signed in-app auto-updates**: UI & startup check are ready; remaining step is generating the Tauri updater keypair (`pnpm tauri signer generate`), setting `plugins.updater.pubkey` + `createUpdaterArtifacts: true`, configuring GitHub repo secrets, and ensuring the release endpoint is publicly readable.
+- [ ] **Rebrand — Nuovo nome & nuovo logo (`v5.2`)**: scegliere un nuovo nome per l'app (oltre "YTGrab", visto che scarica video, audio, immagini, gallerie e file da 1.800+ siti), progettare un nuovo logo moderno e rigenerare tutto il set di icone (Windows `.ico`, macOS `.icns`, tray/menu bar, icone estensione browser `16/32/48/128`, branding UI e `README.md`).

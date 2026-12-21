@@ -36,7 +36,7 @@ import {
   type PickerViewMode,
 } from "./views/picker";
 import { renderProfileView } from "./views/profile";
-import { renderQueueView, type QueueFilter } from "./views/queue";
+import { renderQueueList, renderQueueView, type QueueFilter } from "./views/queue";
 import { renderSettingsView } from "./views/settings";
 
 interface ToastItem {
@@ -61,9 +61,15 @@ interface AppState {
   clipboardSuggestion: string | null;
   dismissedClipboard: string | null;
   queueFilter: QueueFilter;
+  queueSearch: string;
+  queueHostFilter: string;
   expandedLogIds: Set<number>;
   installingMissing: boolean;
   cleaningLeftovers: boolean;
+  updaterConfigured: boolean;
+  checkingUpdate: boolean;
+  availableUpdate: { version: string; downloadAndInstall: () => Promise<void> } | null;
+  installingUpdate: boolean;
   picker: PickerState;
   toasts: ToastItem[];
 }
@@ -81,7 +87,6 @@ const state: AppState = {
     format: "Video · Best quality (MP4)",
     playlist: false,
     cookies: "None",
-    geometry: "",
     token: "",
     tray: true,
     autostart: false,
@@ -90,13 +95,11 @@ const state: AppState = {
     clean_on_stop: true,
     pick_files: true,
     yt_client: "Auto",
-    impersonate_hosts: [],
-    see_through: true,
     auto_update: true,
     last_update_check: 0,
-    update_pending: false,
     language: "auto",
     theme: "auto",
+    type_subfolders: false,
     engine_paths: {},
   },
   formats: [],
@@ -121,9 +124,15 @@ const state: AppState = {
   clipboardSuggestion: null,
   dismissedClipboard: null,
   queueFilter: "all",
+  queueSearch: "",
+  queueHostFilter: "",
   expandedLogIds: new Set(),
   installingMissing: false,
   cleaningLeftovers: false,
+  updaterConfigured: false,
+  checkingUpdate: false,
+  availableUpdate: null,
+  installingUpdate: false,
   picker: createInitialPickerState("Video · Best quality (MP4)"),
   toasts: [],
 };
@@ -425,6 +434,27 @@ function patchHomeLiveRegion(): void {
   syncShellChrome();
 }
 
+function patchQueueListRegion(): void {
+  const region = document.getElementById("queue-list-region");
+  if (!region) {
+    renderApp();
+    return;
+  }
+  const t = currentMessages();
+  region.innerHTML = renderQueueList(
+    {
+      jobs: state.jobs,
+      filter: state.queueFilter,
+      search: state.queueSearch,
+      hostFilter: state.queueHostFilter,
+      expandedLogIds: state.expandedLogIds,
+    },
+    t,
+  );
+  bindJobCardAndNavActions(region);
+  syncShellChrome();
+}
+
 function scheduleQueueRender(): void {
   syncShellChrome();
   const activeCount = activeJobCount();
@@ -433,7 +463,7 @@ function scheduleQueueRender(): void {
     if (state.view === "home") {
       patchHomeLiveRegion();
     } else if (state.view === "queue") {
-      renderApp();
+      patchQueueListRegion();
     }
   };
   if (activeCount === 0) {
@@ -490,6 +520,8 @@ function renderApp(): void {
       {
         jobs: state.jobs,
         filter: state.queueFilter,
+        search: state.queueSearch,
+        hostFilter: state.queueHostFilter,
         expandedLogIds: state.expandedLogIds,
       },
       t,
@@ -506,6 +538,10 @@ function renderApp(): void {
         engineProgress: state.engineProgress,
         apiStatus: state.apiStatus,
         cleaningLeftovers: state.cleaningLeftovers,
+        updaterConfigured: state.updaterConfigured,
+        checkingUpdate: state.checkingUpdate,
+        availableUpdateVersion: state.availableUpdate?.version ?? null,
+        installingUpdate: state.installingUpdate,
       },
       t,
     );
@@ -1024,6 +1060,31 @@ function bindEvents(): void {
     });
   });
 
+  const queueSearchInput = document.getElementById("queue-search-input") as HTMLInputElement | null;
+  queueSearchInput?.addEventListener("input", () => {
+    state.queueSearch = queueSearchInput.value;
+    const clearBtn = document.getElementById("queue-search-clear");
+    if (clearBtn) clearBtn.style.display = state.queueSearch ? "" : "none";
+    patchQueueListRegion();
+  });
+
+  document.getElementById("queue-search-clear")?.addEventListener("click", () => {
+    state.queueSearch = "";
+    const input = document.getElementById("queue-search-input") as HTMLInputElement | null;
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    const clearBtn = document.getElementById("queue-search-clear");
+    if (clearBtn) clearBtn.style.display = "none";
+    patchQueueListRegion();
+  });
+
+  document.getElementById("queue-host-filter")?.addEventListener("change", (e) => {
+    state.queueHostFilter = (e.currentTarget as HTMLSelectElement).value;
+    patchQueueListRegion();
+  });
+
   document.getElementById("btn-stop-all")?.addEventListener("click", async () => {
     await api.stopAllJobs();
     pushToast(t.queue.stoppedAll, "info");
@@ -1079,6 +1140,14 @@ function bindEvents(): void {
     void persistConfig({ playlist: (e.currentTarget as HTMLInputElement).checked });
   });
 
+  document.getElementById("set-type-subfolders")?.addEventListener("change", (e) => {
+    void persistConfig({ type_subfolders: (e.currentTarget as HTMLInputElement).checked });
+  });
+
+  document.getElementById("set-auto-update-engines")?.addEventListener("change", (e) => {
+    void persistConfig({ auto_update: (e.currentTarget as HTMLInputElement).checked });
+  });
+
   document.getElementById("set-clean-stop")?.addEventListener("change", (e) => {
     void persistConfig({ clean_on_stop: (e.currentTarget as HTMLInputElement).checked });
   });
@@ -1116,6 +1185,7 @@ function bindEvents(): void {
     const updatable = state.engines.filter(
       (e) => e.canAutoInstall && (e.available || e.required),
     );
+    const updatedNames: string[] = [];
     for (const eng of updatable) {
       state.engineProgress.set(eng.id, {
         engineId: eng.id,
@@ -1125,8 +1195,9 @@ function bindEvents(): void {
       });
       if (state.view === "settings") renderApp();
       try {
-        await api.installEngine(eng.id);
+        const res = await api.updateEngineIfNeeded(eng.id);
         state.engineProgress.delete(eng.id);
+        if (res.updated) updatedNames.push(res.status.name);
       } catch (err) {
         state.engineProgress.set(eng.id, {
           engineId: eng.id,
@@ -1137,6 +1208,12 @@ function bindEvents(): void {
       }
     }
     state.engines = await api.listEngines(false, true);
+    const msg = currentMessages();
+    if (updatedNames.length > 0) {
+      pushToast(msg.settings.enginesUpdatedList(updatedNames.join(", ")), "ok");
+    } else {
+      pushToast(msg.settings.enginesAllUpToDate, "info");
+    }
     if (state.view === "settings") renderApp();
   });
 
@@ -1224,6 +1301,39 @@ function bindEvents(): void {
     renderApp();
   });
 
+  document.getElementById("set-check-app-update")?.addEventListener("click", async () => {
+    state.checkingUpdate = true;
+    renderApp();
+    try {
+      const found = await api.checkAppUpdate();
+      state.availableUpdate = found;
+      const msg = currentMessages();
+      if (found) {
+        pushToast(msg.settings.appUpdateAvailable(found.version), "ok");
+      } else {
+        pushToast(msg.settings.appUpToDate, "info");
+      }
+    } catch (err) {
+      pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+    } finally {
+      state.checkingUpdate = false;
+      renderApp();
+    }
+  });
+
+  document.getElementById("set-install-app-update")?.addEventListener("click", async () => {
+    if (!state.availableUpdate) return;
+    state.installingUpdate = true;
+    renderApp();
+    try {
+      await state.availableUpdate.downloadAndInstall();
+    } catch (err) {
+      state.installingUpdate = false;
+      pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+      renderApp();
+    }
+  });
+
   document.getElementById("set-open-appdata")?.addEventListener("click", () => {
     void api.openFolder(state.info.appDataDir);
   });
@@ -1259,6 +1369,22 @@ async function bootstrap(): Promise<void> {
   void api.listEngines(false, false).then((probed) => {
     state.engines = probed;
     if (state.view === "settings" || state.view === "home") renderApp();
+  });
+
+  void api.hasUpdaterConfigured().then(async (configured) => {
+    state.updaterConfigured = configured;
+    if (configured) {
+      try {
+        const found = await api.checkAppUpdate();
+        if (found) {
+          state.availableUpdate = found;
+          pushToast(currentMessages().settings.appUpdateAvailable(found.version), "info");
+        }
+      } catch {
+        // Silent on startup if offline
+      }
+    }
+    if (state.view === "settings") renderApp();
   });
 
   // React to OS theme changes when theme is "auto"
@@ -1367,6 +1493,14 @@ async function bootstrap(): Promise<void> {
 
   await api.onExtensionPickRequest((evt) => {
     void openPickerForUrl(evt.url, evt.format, evt.playlist, evt.extras);
+  });
+
+  await api.onEnginesAutoUpdated(async (names) => {
+    state.engines = await api.listEngines(false, true);
+    if (names.length > 0) {
+      pushToast(currentMessages().settings.enginesAutoUpdatedToast(names.join(", ")), "ok");
+    }
+    if (state.view === "settings" || state.view === "home") renderApp();
   });
 }
 

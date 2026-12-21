@@ -39,6 +39,13 @@ pub struct EngineInstallProgress {
     pub message: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineUpdateResult {
+    pub status: EngineStatus,
+    pub updated: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct ResolvedEngine {
     pub path: PathBuf,
@@ -456,6 +463,60 @@ impl EngineManager {
                 }
             }
         }
+    }
+
+    /// Checks whether a newer GitHub release is available before downloading.
+    /// Skips re-downloading when the installed version already matches the latest tag.
+    pub fn update_if_needed<F>(&self, id: &str, mut on_progress: F) -> Result<EngineUpdateResult, String>
+    where
+        F: FnMut(EngineInstallProgress),
+    {
+        let spec = find_spec(id).ok_or_else(|| format!("Unknown engine: {id}"))?;
+        if let (Some(resolved), Some(repo)) = (self.resolve(id), github_repo_for_engine(id)) {
+            on_progress(EngineInstallProgress {
+                engine_id: id.to_string(),
+                stage: "starting".to_string(),
+                percent: None,
+                message: format!("Checking {} updates...", spec.name),
+            });
+
+            let local_ver = self
+                .cached_version(id, &resolved.path)
+                .flatten()
+                .or_else(|| {
+                    let v = probe_version(&resolved.path, spec.version_args);
+                    self.store_cached_version(id, resolved.path.clone(), v.clone());
+                    v
+                });
+
+            if let (Some(local), Ok(remote_tag)) = (local_ver.as_deref(), fetch_latest_github_tag(repo)) {
+                if versions_match(local, &remote_tag) {
+                    let status = self
+                        .list_statuses_fast()
+                        .into_iter()
+                        .find(|s| s.id == id)
+                        .ok_or_else(|| format!("Engine not found: {id}"))?;
+                    on_progress(EngineInstallProgress {
+                        engine_id: id.to_string(),
+                        stage: "done".to_string(),
+                        percent: Some(100),
+                        message: format!("{} is up to date ({local})", spec.name),
+                    });
+                    return Ok(EngineUpdateResult {
+                        status,
+                        updated: false,
+                    });
+                }
+            }
+        }
+
+        self.invalidate_version_cache(id);
+        let status = self.install_engine(id, on_progress)?;
+        self.invalidate_version_cache(id);
+        Ok(EngineUpdateResult {
+            status,
+            updated: true,
+        })
     }
 
     pub fn install_engine<F>(&self, id: &str, mut on_progress: F) -> Result<EngineStatus, String>
@@ -1072,6 +1133,87 @@ fn kill_process(pid: u32) {
     }
 }
 
+fn github_repo_for_engine(id: &str) -> Option<&'static str> {
+    match id {
+        "yt-dlp" => Some("yt-dlp/yt-dlp"),
+        "gallery-dl" => Some("mikf/gallery-dl"),
+        "deno" => Some("denoland/deno"),
+        "aria2c" => Some("aria2/aria2"),
+        _ => None,
+    }
+}
+
+/// Fetches the latest GitHub release tag via a lightweight HEAD redirect check
+/// (no GitHub API rate limit, ~500 bytes).
+pub fn fetch_latest_github_tag(repo: &str) -> Result<String, String> {
+    let curl = find_curl().ok_or_else(|| "curl not found on system.".to_string())?;
+    let url = format!("https://github.com/{repo}/releases/latest");
+    let mut cmd = Command::new(curl);
+    cmd.args([
+        "-sI",
+        "--max-time",
+        "8",
+        "-H",
+        "User-Agent: YTGrab/5.1",
+        &url,
+    ]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed checking latest release for {repo}: {e}"))?;
+    let headers = String::from_utf8_lossy(&out.stdout);
+    parse_github_tag_from_headers(&headers)
+        .ok_or_else(|| format!("Could not resolve latest tag for {repo}"))
+}
+
+pub fn parse_github_tag_from_headers(headers: &str) -> Option<String> {
+    for line in headers.lines() {
+        let lower = line.to_ascii_lowercase();
+        if let Some(rest) = lower.strip_prefix("location:") {
+            let trimmed = rest.trim();
+            if let Some(idx) = trimmed.rfind("/releases/tag/") {
+                let raw_start = line.len().saturating_sub(line.trim_end().len());
+                let _ = raw_start;
+                let orig_val = line.split_once(':')?.1.trim();
+                let tag = orig_val
+                    .rsplit_once("/releases/tag/")
+                    .map(|(_, t)| t.trim_end_matches('/'))?;
+                if !tag.is_empty() {
+                    return Some(tag.to_string());
+                }
+                let _ = idx;
+            }
+        }
+    }
+    None
+}
+
+fn normalize_version_token(raw: &str) -> String {
+    let s = raw.trim().to_ascii_lowercase();
+    let s = s
+        .strip_prefix("release-")
+        .or_else(|| s.strip_prefix('v'))
+        .unwrap_or(&s);
+    s.trim().to_string()
+}
+
+/// Compares a local engine `--version` output against a GitHub release tag.
+pub fn versions_match(installed: &str, remote_tag: &str) -> bool {
+    let remote = normalize_version_token(remote_tag);
+    if remote.is_empty() {
+        return false;
+    }
+    let local_norm = normalize_version_token(installed);
+    if local_norm == remote {
+        return true;
+    }
+    installed
+        .split_whitespace()
+        .any(|tok| normalize_version_token(tok.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-')) == remote)
+}
+
 pub fn parse_percent_from_line(line: &str) -> Option<u8> {
     let idx = line.find('%')?;
     let prefix = &line[..idx];
@@ -1151,5 +1293,19 @@ mod tests {
         assert!(err.contains("Executable not found"));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parses_github_redirect_tag_and_matches_versions() {
+        let headers = "HTTP/2 302 \r\nlocation: https://github.com/mikf/gallery-dl/releases/tag/v1.29.2\r\n";
+        assert_eq!(
+            parse_github_tag_from_headers(headers),
+            Some("v1.29.2".to_string())
+        );
+        assert!(versions_match("2026.12.14", "2026.12.14"));
+        assert!(versions_match("1.29.2", "v1.29.2"));
+        assert!(versions_match("deno 2.1.4 (release, x86_64)", "v2.1.4"));
+        assert!(versions_match("aria2 version 1.37.0", "release-1.37.0"));
+        assert!(!versions_match("2025.11.01", "2026.12.14"));
     }
 }

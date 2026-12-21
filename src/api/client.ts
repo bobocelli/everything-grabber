@@ -8,6 +8,7 @@ import type {
   CleanupReport,
   EngineInstallProgress,
   EngineStatus,
+  EngineUpdateResult,
   ExtensionPickEvent,
   JobExtras,
   ProbeResult,
@@ -35,7 +36,6 @@ let mockConfig: AppConfig = {
   format: "Video · Best quality (MP4)",
   playlist: false,
   cookies: "None",
-  geometry: "",
   token: "preview-token-demo",
   tray: true,
   autostart: false,
@@ -44,13 +44,11 @@ let mockConfig: AppConfig = {
   clean_on_stop: true,
   pick_files: true,
   yt_client: "Auto",
-  impersonate_hosts: [],
-  see_through: true,
   auto_update: true,
   last_update_check: 0,
-  update_pending: false,
   language: "auto",
   theme: "auto",
+  type_subfolders: false,
   engine_paths: {},
 };
 
@@ -348,6 +346,45 @@ export const api = {
       return mockEngines.find((e) => e.id === engineId)!;
     }
     return invoke<EngineStatus>("install_engine", { engineId });
+  },
+
+  async updateEngineIfNeeded(engineId: string): Promise<EngineUpdateResult> {
+    if (!isTauriRuntime()) {
+      const existing = mockEngines.find((e) => e.id === engineId);
+      if (existing && existing.available) {
+        return { status: existing, updated: false };
+      }
+      const status = await this.installEngine(engineId);
+      return { status, updated: true };
+    }
+    return invoke<EngineUpdateResult>("update_engine_if_needed", { engineId });
+  },
+
+  async hasUpdaterConfigured(): Promise<boolean> {
+    if (!isTauriRuntime()) return false;
+    return invoke<boolean>("has_updater_configured");
+  },
+
+  async checkAppUpdate(): Promise<{
+    version: string;
+    body?: string;
+    downloadAndInstall: () => Promise<void>;
+  } | null> {
+    if (!isTauriRuntime()) return null;
+    const configured = await this.hasUpdaterConfigured();
+    if (!configured) return null;
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const update = await check();
+    if (!update) return null;
+    return {
+      version: update.version,
+      body: update.body,
+      downloadAndInstall: async () => {
+        await update.downloadAndInstall();
+        const { relaunch } = await import("@tauri-apps/plugin-process");
+        await relaunch();
+      },
+    };
   },
 
   async cancelEngineInstall(engineId: string): Promise<boolean> {
@@ -670,5 +707,10 @@ export const api = {
   ): Promise<UnlistenFn> {
     if (!isTauriRuntime()) return () => {};
     return listen<ExtensionPickEvent>("extension-pick-request", (e) => cb(e.payload));
+  },
+
+  async onEnginesAutoUpdated(cb: (names: string[]) => void): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<string[]>("engines-auto-updated", (e) => cb(e.payload));
   },
 };

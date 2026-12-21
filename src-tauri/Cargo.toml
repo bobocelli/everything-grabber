@@ -1,6 +1,6 @@
 [package]
 name = "ytgrab"
-version = "5.0.0"
+version = "5.1.0"
 description = "YTGrab — Fast video, audio, image and gallery downloader"
 authors = ["bobocelli"]
 edition = "2024"

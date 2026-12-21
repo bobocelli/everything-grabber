@@ -2,6 +2,17 @@
 
 All notable changes to YTGrab are documented in this file.
 
+## [5.1.0] — 2026-12-21
+
+### Added
+- **Smart engine version check & daily background auto-update**: checks GitHub release tags before downloading so **Update all** skips up-to-date engines, and automatically updates managed `yt-dlp` and `gallery-dl` once per day in the background when no downloads are active (toggleable in Settings).
+- **Optional per-type subfolders**: new Settings toggle to organize loose single files into `Video/`, `Images/`, and `Audio/` subfolders inside the download directory without affecting multi-file albums.
+- **Queue search & site filter**: live search input and host dropdown in Queue with targeted list updates so typing never loses focus during active downloads.
+- **In-app updater UI**: silent startup check and Settings *Check for updates / Install* controls, automatically enabled once updater signing keys are configured.
+
+### Changed
+- Cleaned up unused legacy v4 config fields (still preserved automatically in `config.json` for backward compatibility) and dead Gemstones copy.
+
 ## [5.0.0] — 2026-12-21
 
 Complete rewrite from Python/PySide6 into a native **Tauri v2** desktop application (**Rust + Vanilla TypeScript + Vite**) for **Windows** and **macOS Universal**, with no Python or setup scripts required.

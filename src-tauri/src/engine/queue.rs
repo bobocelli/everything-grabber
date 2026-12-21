@@ -2,7 +2,7 @@ use crate::config::ConfigStore;
 use crate::engine::cookies::{cookies_to_header, BrowserCookie, TempCookieFile};
 use crate::engine::direct::{download_batch, DirectItem};
 use crate::engine::router::{classify_url, RouteKind};
-use crate::engine::util::{host_of, humanize_error};
+use crate::engine::util::{host_of, humanize_error, organize_single_file_by_type};
 use crate::engine::{
     bunkr, bundle, gallerydl, mega, sweep, yt_post, ytdlp, DownloadOutcome, JobExtras, ProbeItem,
     ProgressUpdate,
@@ -195,6 +195,17 @@ impl QueueManager {
 
     pub fn list_jobs(&self) -> Vec<QueueJob> {
         self.jobs.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.jobs
+            .lock()
+            .map(|g| {
+                g.iter()
+                    .filter(|j| matches!(j.state, JobState::Queued | JobState::Running))
+                    .count()
+            })
+            .unwrap_or(0)
     }
 
     pub fn extension_jobs_snapshot(&self) -> Vec<ExtensionJobView> {
@@ -540,7 +551,16 @@ impl QueueManager {
 
         let lang = resolve_error_lang(&cfg.language);
         match result {
-            Ok(outcome) => {
+            Ok(mut outcome) => {
+                if cfg.type_subfolders && outcome.files_saved.len() == 1 {
+                    let saved = std::path::PathBuf::from(&outcome.files_saved[0]);
+                    if let Some((new_dir, new_file)) =
+                        organize_single_file_by_type(&base_dir, &saved)
+                    {
+                        outcome.destination = new_dir.to_string_lossy().to_string();
+                        outcome.files_saved[0] = new_file.to_string_lossy().to_string();
+                    }
+                }
                 let host = if job.host.is_empty() {
                     host_of(&job.url)
                 } else {

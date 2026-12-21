@@ -17,7 +17,6 @@ export interface AppConfig {
   format: string;
   playlist: boolean;
   cookies: string;
-  geometry: string;
   token: string;
   tray: boolean;
   autostart: boolean;
@@ -26,15 +25,18 @@ export interface AppConfig {
   clean_on_stop: boolean;
   pick_files: boolean;
   yt_client: string;
-  impersonate_hosts: string[];
-  see_through: boolean;
   auto_update: boolean;
   last_update_check: number;
-  update_pending: boolean;
   language: LanguagePref;
   theme: ThemePref;
+  type_subfolders: boolean;
   engine_paths: Record<string, string>;
   [key: string]: unknown;
+}
+
+export interface EngineUpdateResult {
+  status: EngineStatus;
+  updated: boolean;
 }
 
 export interface EngineStatus {
