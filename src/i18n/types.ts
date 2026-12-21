@@ -240,7 +240,35 @@ export interface Messages {
     appUpdateAvailable: (version: string) => string;
     installAppUpdate: (version: string) => string;
     installingAppUpdate: string;
+    viewChangelog: string;
     savedToast: string;
+  };
+  changelog: {
+    title: string;
+    subtitle: (version: string) => string;
+    subtitleWithUpdate: (current: string, next: string) => string;
+    openTooltip: string;
+    tabHistory: string;
+    tabDiff: string;
+    latestDiffCta: (prev: string, next: string) => string;
+    currentBadge: string;
+    compareWithPrev: (prev: string) => string;
+    added: string;
+    changed: string;
+    fixed: string;
+    fromLabel: string;
+    toLabel: string;
+    sameVersionTitle: string;
+    sameVersionBody: string;
+    diffSummary: (highlights: number, releases: number) => string;
+    autoOrdered: string;
+    allChangesInRange: (count: number) => string;
+    catFeature: string;
+    catUx: string;
+    catEngine: string;
+    catSecurity: string;
+    releaseCount: (count: number) => string;
+    close: string;
   };
   common: {
     previewSampleNotice: string;

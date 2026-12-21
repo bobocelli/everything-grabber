@@ -49,7 +49,7 @@ Personal native desktop downloader (**Windows** + **macOS Universal**) built wit
   - `cargo test --manifest-path src-tauri/Cargo.toml --lib` (Rust unit + live HTTP/FS tests)
   - `node --check extension/background.js extension/i18n.js extension/popup.js extension/scan.js` (if extension touched)
   - Run a real functional check when changing UI, API, or download flows.
-- **Updater signing**: `createUpdaterArtifacts` in `src-tauri/tauri.conf.json` is `false` until a Tauri signing keypair is generated (`pnpm tauri signer generate`) and `plugins.updater.pubkey` + GitHub secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) are configured. Do not set `createUpdaterArtifacts: true` without those secrets or GitHub Actions will fail.
+- **Updater signing**: `createUpdaterArtifacts: true` and `plugins.updater.pubkey` are configured in `src-tauri/tauri.conf.json` (signed via GitHub Secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` during release builds). Keep `CHANGELOG.md` and `src/data/changelog.ts` in sync on every version bump.
 - **Respectful limits**: never build workarounds for Cloudflare/bot checks, rate limits, or download quotas (e.g. Mega's free limit). Use the user's own browser session via the extension instead.
 - **Instagram**: keep requests slow and serialized (one Instagram job at a time via the queue's Instagram mutex).
 - **Folder rule**: single file lands loose in `download_dir`; 2+ files always get a subfolder. Existing files are skipped.

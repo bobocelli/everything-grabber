@@ -22,6 +22,13 @@ import {
   type FormatMode,
 } from "./ui/utils";
 import {
+  createInitialChangelogState,
+  renderChangelogDialogContent,
+  type ChangelogModalState,
+  type ChangelogTab,
+} from "./views/changelog";
+import { RELEASES, getPreviousVersion } from "./data/changelog";
+import {
   renderHomeLiveRegion,
   renderHomeRouteHints,
   renderHomeView,
@@ -71,6 +78,7 @@ interface AppState {
   availableUpdate: { version: string; downloadAndInstall: () => Promise<void> } | null;
   installingUpdate: boolean;
   picker: PickerState;
+  changelog: ChangelogModalState;
   toasts: ToastItem[];
 }
 
@@ -134,6 +142,7 @@ const state: AppState = {
   availableUpdate: null,
   installingUpdate: false,
   picker: createInitialPickerState("Video · Best quality (MP4)"),
+  changelog: createInitialChangelogState("5.1.1"),
   toasts: [],
 };
 
@@ -257,7 +266,7 @@ function ensureShell(): boolean {
             <div class="brand-tile">${icons.brand(20)}</div>
             <div class="brand-text">
               <span class="brand-title">OmniGrab</span>
-              <span class="brand-ver" id="brand-ver">v${escapeHtml(state.info.version)}</span>
+              <button type="button" class="brand-ver brand-ver-btn" id="brand-ver">v${escapeHtml(state.info.version)}</button>
             </div>
           </div>
 
@@ -315,6 +324,7 @@ function ensureShell(): boolean {
     </div>
 
     <dialog id="picker-dialog" class="picker-dialog" closedby="any" aria-labelledby="picker-dialog-title"></dialog>
+    <dialog id="changelog-dialog" class="picker-dialog changelog-dialog" closedby="any" aria-labelledby="changelog-dialog-title"></dialog>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
   `;
 
@@ -339,6 +349,10 @@ function ensureShell(): boolean {
     void api.openFolder(state.config.download_dir);
   });
 
+  document.getElementById("brand-ver")?.addEventListener("click", () => {
+    openChangelog("history");
+  });
+
   shellMounted = true;
   return true;
 }
@@ -350,7 +364,10 @@ function syncShellChrome(): void {
   const extOnline = state.apiStatus.port > 0;
 
   const verEl = document.getElementById("brand-ver");
-  if (verEl) verEl.textContent = `v${state.info.version}`;
+  if (verEl) {
+    verEl.textContent = `v${state.info.version}`;
+    verEl.title = t.changelog.openTooltip;
+  }
 
   const scrim = document.getElementById("sidebar-scrim");
   const sidebar = document.getElementById("arc-sidebar");
@@ -552,6 +569,7 @@ function renderApp(): void {
   renderToasts();
   bindEvents();
   syncPickerDialog();
+  syncChangelogDialog();
 
   paneScroll.scrollTop = prevScrollTop;
 
@@ -638,6 +656,141 @@ function closePicker(): void {
   if (dlg && dlg.open) {
     dlg.close();
   }
+}
+
+function openChangelog(tab: ChangelogTab = "history", fromVersion?: string, toVersion?: string): void {
+  const knownCurrent = RELEASES.some((r) => r.version === state.info.version)
+    ? state.info.version
+    : (RELEASES[0]?.version ?? state.info.version);
+  const nextTo = toVersion ?? state.changelog.toVersion ?? knownCurrent;
+  const nextFrom = fromVersion ?? state.changelog.fromVersion ?? getPreviousVersion(nextTo);
+  state.changelog = {
+    open: true,
+    tab,
+    fromVersion: nextFrom,
+    toVersion: nextTo,
+  };
+  syncChangelogDialog();
+}
+
+function closeChangelog(): void {
+  state.changelog.open = false;
+  const dlg = document.getElementById("changelog-dialog") as HTMLDialogElement | null;
+  if (dlg && dlg.open) {
+    dlg.close();
+  }
+}
+
+async function runInstallAvailableUpdate(): Promise<void> {
+  if (!state.availableUpdate) return;
+  const t = currentMessages();
+  state.installingUpdate = true;
+  renderApp();
+  try {
+    await state.availableUpdate.downloadAndInstall();
+  } catch (err) {
+    state.installingUpdate = false;
+    pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+    renderApp();
+  }
+}
+
+function syncChangelogDialog(): void {
+  const dlg = document.getElementById("changelog-dialog") as HTMLDialogElement | null;
+  if (!dlg) return;
+
+  if (!state.changelog.open) {
+    if (dlg.open) dlg.close();
+    return;
+  }
+
+  dlg.innerHTML = renderChangelogDialogContent(
+    state.changelog,
+    state.info.version,
+    state.availableUpdate?.version ?? null,
+    state.installingUpdate,
+    currentMessages(),
+  );
+  if (!dlg.open) {
+    dlg.showModal();
+  }
+  bindChangelogEvents(dlg);
+}
+
+function bindChangelogEvents(dlg: HTMLDialogElement): void {
+  dlg.onclose = () => {
+    state.changelog.open = false;
+    dlg.returnValue = "";
+  };
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const r = dlg.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+    dlg.onpointerdown = (e) => {
+      pressedOutside = isOutside(e);
+    };
+    dlg.onpointerup = (e) => {
+      if (pressedOutside && isOutside(e)) closeChangelog();
+      pressedOutside = false;
+    };
+  }
+
+  dlg.querySelector("#cl-close-btn")?.addEventListener("click", closeChangelog);
+  dlg.querySelector("#cl-done-btn")?.addEventListener("click", closeChangelog);
+
+  dlg.querySelectorAll<HTMLButtonElement>("[data-cl-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.clTab as ChangelogTab;
+      if (tab && tab !== state.changelog.tab) {
+        state.changelog.tab = tab;
+        syncChangelogDialog();
+      }
+    });
+  });
+
+  dlg.querySelector("#cl-jump-latest-diff")?.addEventListener("click", () => {
+    if (RELEASES.length >= 2) {
+      state.changelog.fromVersion = RELEASES[1].version;
+      state.changelog.toVersion = RELEASES[0].version;
+      state.changelog.tab = "diff";
+      syncChangelogDialog();
+    }
+  });
+
+  dlg.querySelectorAll<HTMLButtonElement>("[data-cl-compare-from]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const from = btn.dataset.clCompareFrom;
+      const to = btn.dataset.clCompareTo;
+      if (from && to) {
+        state.changelog.fromVersion = from;
+        state.changelog.toVersion = to;
+        state.changelog.tab = "diff";
+        syncChangelogDialog();
+      }
+    });
+  });
+
+  dlg.querySelector<HTMLSelectElement>("#cl-from-select")?.addEventListener("change", (e) => {
+    state.changelog.fromVersion = (e.currentTarget as HTMLSelectElement).value;
+    syncChangelogDialog();
+  });
+
+  dlg.querySelector<HTMLSelectElement>("#cl-to-select")?.addEventListener("change", (e) => {
+    state.changelog.toVersion = (e.currentTarget as HTMLSelectElement).value;
+    syncChangelogDialog();
+  });
+
+  dlg.querySelector("#cl-install-update-btn")?.addEventListener("click", () => {
+    void runInstallAvailableUpdate();
+  });
 }
 
 function bindPickerEvents(dlg: HTMLDialogElement): void {
@@ -1321,17 +1474,12 @@ function bindEvents(): void {
     }
   });
 
-  document.getElementById("set-install-app-update")?.addEventListener("click", async () => {
-    if (!state.availableUpdate) return;
-    state.installingUpdate = true;
-    renderApp();
-    try {
-      await state.availableUpdate.downloadAndInstall();
-    } catch (err) {
-      state.installingUpdate = false;
-      pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
-      renderApp();
-    }
+  document.getElementById("set-open-changelog")?.addEventListener("click", () => {
+    openChangelog("history");
+  });
+
+  document.getElementById("set-install-app-update")?.addEventListener("click", () => {
+    void runInstallAvailableUpdate();
   });
 
   document.getElementById("set-open-appdata")?.addEventListener("click", () => {
@@ -1350,6 +1498,7 @@ async function bootstrap(): Promise<void> {
   ]);
 
   state.info = info;
+  state.changelog = createInitialChangelogState(info.version);
   state.config = config;
   state.formats = formats;
   state.engines = enginesFast;

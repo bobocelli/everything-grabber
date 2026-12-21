@@ -2,6 +2,12 @@
 
 All notable changes to OmniGrab (formerly YTGrab) are documented in this file.
 
+## [5.1.1] — 2026-12-21
+
+### Added
+- **Signed in-app auto-updater**: enabled Ed25519 signing (`createUpdaterArtifacts: true` + `plugins.updater.pubkey`) so OmniGrab checks GitHub Releases (`latest.json`) and installs verified updates in one click on Windows and macOS.
+- **Version History & Biggest Differences modal**: accessible from the sidebar version badge or Settings (*What's new*), with a full bilingual (`IT`/`EN`) release timeline and an interactive *Biggest differences* comparison view between any two versions.
+
 ## [5.1.0] — 2026-12-21
 
 ### Added

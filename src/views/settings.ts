@@ -385,6 +385,9 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             )}</span>
           </div>
           <div class="setting-control">
+            <button type="button" class="btn-subtle" id="set-open-changelog">
+              ${icons.clock(13)} ${escapeHtml(t.settings.viewChangelog)}
+            </button>
             ${
               state.availableUpdateVersion
                 ? `<button type="button" class="btn-fluent-primary" id="set-install-app-update" ${state.installingUpdate ? "disabled" : ""}>

@@ -365,6 +365,24 @@ button:disabled {
   margin-top: 2px;
 }
 
+.brand-ver-btn {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 1px 5px;
+  margin-left: -5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.brand-ver-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .sidebar-nav {
   display: flex;
   flex-direction: column;
@@ -2197,6 +2215,224 @@ dialog.picker-dialog::backdrop {
 
 .job-card[data-dbl-open] {
   cursor: pointer;
+}
+
+/* ==========================================================================
+   Changelog & Version History Dialog
+   ========================================================================== */
+
+dialog.changelog-dialog {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.cl-body {
+  padding: 16px 20px;
+}
+
+.cl-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cl-release-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  padding: 14px 16px;
+}
+
+.cl-release-card.is-current {
+  border-color: var(--accent-border, var(--accent));
+}
+
+.cl-release-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cl-release-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cl-version-tag {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cl-date {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cl-tagline {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.cl-section {
+  margin-top: 10px;
+}
+
+.cl-section-title {
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cl-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.cl-diff-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cl-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 170px;
+}
+
+.cl-select-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cl-diff-arrow {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-bottom: 7px;
+}
+
+.cl-diff-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+}
+
+.cl-diff-summary-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.cl-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.cl-highlight-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cl-highlight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cl-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.cl-cat-pill.cat-feature,
+.cl-cat-pill.cat-security {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cl-ver-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cl-highlight-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.cl-highlight-detail {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.cl-diff-rel-group + .cl-diff-rel-group {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cl-diff-rel-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+}
+
+.cl-footer-note {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* ==========================================================================

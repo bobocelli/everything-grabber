@@ -141,6 +141,10 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
 - **2026-12-21 (v5.1.0 — Rebrand to OmniGrab & New Logo)**:
   - Rebranded the desktop app, installers, UI, bilingual copy (`it`/`en`), browser extension (`v5.1.0`), GitHub Actions workflow, and documentation from *YTGrab* to **OmniGrab** while preserving legacy `%APPDATA%\YTGrab` / `~/Library/Application Support/YTGrab` data directories and backward-compatible extension pairing (`X-OmniGrab-Token` + `X-YTGrab-Token`, `ext_version: "5.1.0"`).
   - Designed a new **Sculpted Dark `O+G` Capture Ring** logo (Fluent Blue `#0067C0` / `#58AEF5`) and regenerated the complete icon suite (`src-tauri/icons/` `.ico`, `.icns`, PNGs, Windows Square/Store logos, optical-weight `extension/icons/{16,32,48,128}.png`, and monochrome `icons.brand` SVG in `src/ui/icons.ts`).
+- **2026-12-21 (v5.1.1 — Signed Auto-Updater & Version History / Biggest Differences)**:
+  - Configured Ed25519 Tauri updater public key (`plugins.updater.pubkey`) and enabled `createUpdaterArtifacts: true` in `src-tauri/tauri.conf.json` for signed Windows & macOS releases via GitHub Actions (`latest.json`).
+  - Added bilingual (`it`/`en`) **Version History & Biggest Differences** native `<dialog>` modal (`src/data/changelog.ts`, `src/views/changelog.ts`), reachable from the clickable sidebar version badge and Settings *What's new*, letting users browse all releases or compare the biggest differences between any two versions.
+  - Bumped app version to `5.1.1` across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/api/client.ts`, and `CHANGELOG.md`.
 
 ---
 
@@ -149,5 +153,6 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
 - [x] **Automatic background engine updates**: check `yt-dlp` and `gallery-dl` once per day when idle and update seamlessly without interrupting active downloads.
 - [x] **Optional per-type subfolders**: optional setting to route single files into `Video/`, `Images/`, `Audio/` inside the download folder.
 - [x] **Queue search & host filter**: quick search box and host filter in Queue to filter downloads by title, URL, or domain without losing focus.
-- [ ] **Signed in-app auto-updates**: UI & startup check are ready; remaining step is generating the Tauri updater keypair (`pnpm tauri signer generate`), setting `plugins.updater.pubkey` + `createUpdaterArtifacts: true`, configuring GitHub repo secrets, and ensuring the release endpoint is publicly readable.
+- [x] **Signed in-app auto-updates**: Ed25519 keypair generated, `plugins.updater.pubkey` + `createUpdaterArtifacts: true` configured in `src-tauri/tauri.conf.json`, GitHub repo secrets set, and verified via `v5.1.1`.
+- [x] **Version History & Biggest Differences UI**: in-app changelog modal with version-to-version key differences comparison (`IT`/`EN`).
 - [x] **Rebrand — Nuovo nome & nuovo logo (incluso in `v5.1.0`)**: rinominato in **OmniGrab**, progettato il nuovo logo `O+G` Sculpted Dark + Fluent Blue e rigenerato l'intero set di icone (Windows `.ico`, macOS `.icns`, tray/menu bar, estensione browser `16/32/48/128`, SVG in-app, `README.md`, `CHANGELOG.md`, `CLAUDE.md`).
