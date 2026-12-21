@@ -1,69 +1,63 @@
-# YTGrab — context for Claude
+# YTGrab 5.0 — Context for AI Agents
 
-Personal desktop downloader (Windows + macOS) plus a Chromium browser extension.
-Repo: https://github.com/bobocelli/everything-grabber (private, SHA-1, branch `main`).
-Windows copy lives in `C:\Tools\YTGrab`; the Mac copy is cloned to `~/YTGrab`.
+Personal native desktop downloader (**Windows** + **macOS Universal**) built with **Tauri v2** (Rust backend + Vanilla TypeScript / Vite frontend + `pnpm`), plus a companion Manifest V3 Chromium browser extension.
 
-## Files
+- **Repo**: `https://github.com/bobocelli/everything-grabber` (private, main branch `main`)
+- **Local workspace (Windows)**: `D:\YTGrab`
+- **Design system**: Liquid Glass Light Mode + Sculpted One Dark Pro Dark Mode, Fluent Blue accent (`#0067C0` / `#58AEF5`), bilingual **Italian (`it`) / English (`en`)**.
 
-- `ytgrab.pyw` — the whole app (PySide6, ~9.5k lines). `APP_VERSION` near the top.
-- `extension/` — Manifest V3 extension: `popup.html/css/js` (UI), `background.js`
-  (talks to the app over localhost, self-reload alarm), `scan.js` (reads media
-  from the open page, e.g. SimpCity posts), `manifest.json` (`"version"`).
-- `requirements.txt` — yt-dlp[default,curl-cffi], gallery-dl, PySide6-Essentials, pycryptodomex.
-- `Setup.bat` / `YTGrab.bat` / `Update.bat` — Windows. `setup.sh` — Mac (Homebrew,
-  venv, builds `~/Applications/YTGrab.app`). Run it as `bash setup.sh`.
-- `README.md` — user-facing docs for every feature; keep it updated.
+---
 
-## How it works (short)
+## Project Layout
 
-- Downloads go through yt-dlp; gallery-dl is plugged in as an extra reader for
-  image/album sites (X, Instagram, Bunkr, Erome, jpg5, goonbox, ...).
-- Own readers inside `ytgrab.pyw` for: YouTube community posts (`=s0` originals),
-  Mega folders/files (AES-CTR decrypt while downloading), extension "bundles"
-  (media list scanned from the page by the extension).
-- Picker: a link with 2+ items opens a list (thumbnails, size, length,
-  Videos/GIFs/Pictures checkboxes). One item downloads straight away.
-- Multi-file downloads always get their own folder; single files go loose.
-- The extension sends the page URL plus the user's cookies for that site (after
-  ALLOW). "Save with Chrome" lets the browser download files from bot-checked sites.
-- Stats in `stats.json` (profile page, gemstones). App data: `%APPDATA%\YTGrab`
-  on Windows, `~/Library/Application Support/YTGrab` on Mac.
-- Self-update: the app runs `git fetch` every 30 min, shows a pop-up, then
-  `git pull --ff-only` + pip install + restart. The extension reloads itself when
-  its files on disk get a newer `"version"`.
+- `src/` — Vanilla TypeScript + Vite frontend:
+  - `main.ts` — app shell, state, keyboard shortcuts (`Ctrl/Cmd+1..4`), IPC event listeners.
+  - `styles.css` — Liquid Glass Light + Sculpted Dark tokens & responsive layout.
+  - `types.ts` — shared TypeScript types mirroring Rust IPC payloads.
+  - `api/client.ts` — Tauri IPC wrapper with browser-preview fallback.
+  - `i18n/{types,it,en,index}.ts` — bilingual IT/EN copy & OS locale auto-detect.
+  - `ui/{icons,utils}.ts` — stroke SVG icons, Gemstone badges, URL/route/theme helpers.
+  - `views/{home,queue,jobCard,picker,profile,settings}.ts` — all 5 views + native `<dialog>` picker modal.
+- `src-tauri/` — Tauri v2 Rust backend:
+  - `tauri.conf.json`, `Cargo.toml`, `capabilities/default.json`.
+  - `src/lib.rs` — Tauri setup, tray/menu bar, close-to-tray, single-instance handoff, autostart, IPC commands, events (`queue-updated`, `extension-paired`, `extension-pick-request`, `engine-install-progress`).
+  - `src/config.rs` — legacy-compatible `config.json` in `%APPDATA%\YTGrab` / `~/Library/Application Support/YTGrab`.
+  - `src/stats.rs` — legacy-compatible `stats.json`, streaks, weekly chart, Gemstones.
+  - `src/engines.rs` — standalone binary manager (`yt-dlp`, `gallery-dl`, `ffmpeg`/`ffprobe`, `aria2c`, `deno`) in `app_data_dir/bin/`.
+  - `src/api.rs` — local `axum` HTTP server (`127.0.0.1:8787–8791`), token auth, 90s pairing window, extension-origin CORS, endpoints `/ping`, `/state`, `/pair`, `/add`, `/cancel`, `/stop`, `/show`, `/folder`.
+  - `src/engine/` — modular download engine:
+    - `router.rs` — classifies URLs (`Bunkr`, `Mega`, `YoutubePost`, `Bundle`, `DirectImage`/`DirectFile`, `Gallery`/`SocialImages`, `Video`, `Fallback`).
+    - `queue.rs` — persistent `queue.json` (never writes cookies), configurable concurrency, dedicated Instagram mutex, real process-tree Stop.
+    - `prober.rs` — multi-item probing for the Picker modal.
+    - `ytdlp.rs`, `gallerydl.rs`, `direct.rs` — core downloaders.
+    - `bunkr.rs`, `mega.rs`, `yt_post.rs`, `sweep.rs`, `bundle.rs` — native Rust site modules.
+    - `cookies.rs` — RAII temp cookie files (deleted immediately after job & purged on startup/exit).
+    - `util.rs` — filename sanitization, single-vs-multi folder rule, leftover cleanup, bilingual error humanization.
+- `extension/` — Manifest V3 Chromium extension (`v5.0.0`):
+  - `manifest.json`, `i18n.js`, `background.js` (context menus, `webRequest` HLS/DASH sniffer in `chrome.storage.session`, auto-reload), `scan.js` (HLS/DASH, JSON-LD, high-res images/galleries, SimpCity/XenForo), `popup.{html,css,js}`.
+- `.github/workflows/release.yml` — builds Windows (`.exe`/`.msi`) and macOS Universal (`.dmg`) draft releases on `v*` tags via `tauri-apps/tauri-action@v0`.
+- `PLAN.md` — v5 overhaul blueprint and phase progress log.
+- `README.md` — user-facing documentation; keep it updated when features change.
 
-## Look (since 4.0)
+---
 
-"Opal" style: near-black stone cave backdrop `#050605`, glowing iridescent gem,
-mint accents `#C9F5DD` / `#8AE4C1`, glass cards, pill buttons, floating pill tab
-bar (Home / Queue / Profile), ring logo. Custom widgets are painted with QPainter
-(QSS can't round buttons fully).
+## Working Rules
 
-## Working rules
+- **Version bumps**: keep version in sync across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and (when the extension changes) `extension/manifest.json` + `EXT_VERSION` in `src-tauri/src/api.rs`.
+- **Verification before committing**:
+  - `pnpm build` (TypeScript + Vite production build)
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib` (Rust unit + live HTTP/FS tests)
+  - `node --check extension/background.js extension/i18n.js extension/popup.js extension/scan.js` (if extension touched)
+  - Run a real functional check when changing UI, API, or download flows.
+- **Updater signing**: `createUpdaterArtifacts` in `src-tauri/tauri.conf.json` is `false` until a Tauri signing keypair is generated (`pnpm tauri signer generate`) and `plugins.updater.pubkey` + GitHub secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) are configured. Do not set `createUpdaterArtifacts: true` without those secrets or GitHub Actions will fail.
+- **Respectful limits**: never build workarounds for Cloudflare/bot checks, rate limits, or download quotas (e.g. Mega's free limit). Use the user's own browser session via the extension instead.
+- **Instagram**: keep requests slow and serialized (one Instagram job at a time via the queue's Instagram mutex).
+- **Folder rule**: single file lands loose in `download_dir`; 2+ files always get a subfolder. Existing files are skipped.
 
-- After a change: bump `APP_VERSION` (and the extension `"version"` if the
-  extension changed), check `python -m py_compile ytgrab.pyw`, restart the
-  user's running YTGrab, update README.
-- Commit with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Push from the user's terminal (run_in_terminal), not the sandboxed shell: only
-  the user's terminal has their GitHub login. Pushing is what delivers updates
-  to the Mac.
-- Never build workarounds for Cloudflare/bot checks, rate limits or download
-  quotas (e.g. Mega's free limit). Use the user's own browser session instead.
-- Instagram: keep requests slow (gallery-dl sleeps), one Instagram job at a time,
-  reuse the picker's list instead of re-reading a profile.
+---
 
-## About the user
+## About the User
 
-- Not a developer. Writes casually in English or Italian; reply in their language,
-  in plain words, short.
-- Tests things themselves on real sites and pastes screenshots/logs. Sometimes
-  says "don't test, just add it": then only compile-check.
-- Uses a Windows PC and a MacBook (browser: Arc/Chromium).
-
-## Open tasks
-
-- Redesign the extension popup (`extension/popup.*`) in the Opal style to match
-  the app. Agreed for the next session.
-- Mac setup not yet confirmed working; follow up on any errors the user pastes.
+- Not a developer. Writes casually in Italian or English; reply in their language, in plain words, concisely.
+- Tests things themselves on real sites and shares screenshots/logs.
+- Uses a Windows PC and a MacBook (Chromium browsers such as Arc/Chrome).
