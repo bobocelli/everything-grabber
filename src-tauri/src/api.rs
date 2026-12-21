@@ -213,7 +213,7 @@ async fn handle_ping(
             "app": "ytgrab",
             "brand": "OmniGrab",
             "version": env!("CARGO_PKG_VERSION"),
-            "ext_version": "5.1.0",
+            "ext_version": "5.1.3",
             "pairing": state.pairing_left() > 0,
         }),
     )

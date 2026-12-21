@@ -57,4 +57,8 @@ export const icons = {
     svg(`<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/>`, s),
   copy: (s = 16) =>
     svg(`<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`, s),
+  help: (s = 16) =>
+    svg(`<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.7"/><path d="M12 17.2h.01"/>`, s),
+  external: (s = 16) =>
+    svg(`<path d="M14 4h6v6"/><path d="M10 14L20 4"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`, s),
 };

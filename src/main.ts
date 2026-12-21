@@ -29,6 +29,12 @@ import {
   type ChangelogModalState,
   type ChangelogTab,
 } from "./views/changelog";
+import {
+  createInitialGuideState,
+  renderGuideDialogContent,
+  type GuideModalState,
+  type GuideTab,
+} from "./views/guide";
 import { RELEASES, getPreviousVersion } from "./data/changelog";
 import {
   renderHomeLiveRegion,
@@ -82,6 +88,7 @@ interface AppState {
   installingUpdate: boolean;
   picker: PickerState;
   changelog: ChangelogModalState;
+  guide: GuideModalState;
   toasts: ToastItem[];
 }
 
@@ -146,7 +153,8 @@ const state: AppState = {
   availableUpdate: null,
   installingUpdate: false,
   picker: createInitialPickerState("Video · Best quality (MP4)"),
-  changelog: createInitialChangelogState("5.1.2"),
+  changelog: createInitialChangelogState("5.1.3"),
+  guide: createInitialGuideState(),
   toasts: [],
 };
 
@@ -300,6 +308,10 @@ function ensureShell(): boolean {
 
           <footer class="sidebar-footer">
             ${isPreview ? `<div class="preview-notice" id="sidebar-preview-badge" data-sample="true"></div>` : ""}
+            <button type="button" class="btn-glass-action" id="btn-sidebar-guide">
+              ${icons.help(15)}
+              <span id="sidebar-guide-label"></span>
+            </button>
             <button type="button" class="btn-glass-action" id="btn-sidebar-downloads">
               ${icons.folder(15)}
               <span id="sidebar-downloads-label"></span>
@@ -322,6 +334,13 @@ function ensureShell(): boolean {
                 <p class="pane-subtitle" id="pane-subtitle"></p>
               </div>
             </div>
+            <div class="pane-header-actions">
+              <button type="button" class="lang-switch-pill" id="btn-header-lang" aria-label="Switch language">
+                <span class="lang-opt" data-lang-opt="it">IT</span>
+                <span class="lang-sep">/</span>
+                <span class="lang-opt" data-lang-opt="en">EN</span>
+              </button>
+            </div>
           </header>
 
           <div class="pane-scroll" id="pane-scroll"></div>
@@ -331,6 +350,7 @@ function ensureShell(): boolean {
 
     <dialog id="picker-dialog" class="picker-dialog" closedby="any" aria-labelledby="picker-dialog-title"></dialog>
     <dialog id="changelog-dialog" class="picker-dialog changelog-dialog" closedby="any" aria-labelledby="changelog-dialog-title"></dialog>
+    <dialog id="guide-dialog" class="picker-dialog guide-dialog" closedby="any" aria-labelledby="guide-dialog-title"></dialog>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
   `;
 
@@ -346,9 +366,19 @@ function ensureShell(): boolean {
     syncShellChrome();
   });
 
+  document.getElementById("btn-header-lang")?.addEventListener("click", () => {
+    const cur = resolveLanguage(state.config.language);
+    const next = cur === "it" ? "en" : "it";
+    void persistConfig({ language: next }, true);
+  });
+
   document.getElementById("sidebar-scrim")?.addEventListener("click", () => {
     state.sidebarOpen = false;
     syncShellChrome();
+  });
+
+  document.getElementById("btn-sidebar-guide")?.addEventListener("click", () => {
+    openGuide("start");
   });
 
   document.getElementById("btn-sidebar-downloads")?.addEventListener("click", () => {
@@ -422,6 +452,14 @@ function syncShellChrome(): void {
   const previewBadge = document.getElementById("sidebar-preview-badge");
   if (previewBadge) previewBadge.textContent = t.nav.previewBadge;
 
+  const guideBtn = document.getElementById("btn-sidebar-guide");
+  if (guideBtn) {
+    guideBtn.dataset.tip = t.tips.sidebarGuide;
+    guideBtn.dataset.tipPos = "right";
+  }
+  const guideLabel = document.getElementById("sidebar-guide-label");
+  if (guideLabel) guideLabel.textContent = t.nav.openGuide;
+
   const dlBtn = document.getElementById("btn-sidebar-downloads");
   if (dlBtn) {
     dlBtn.dataset.tip = t.tips.sidebarDownloads;
@@ -445,6 +483,15 @@ function syncShellChrome(): void {
 
   const menuBtn = document.getElementById("btn-mobile-menu");
   if (menuBtn) menuBtn.setAttribute("aria-label", t.nav.sidebarToggle);
+
+  const langBtn = document.getElementById("btn-header-lang");
+  if (langBtn) {
+    langBtn.dataset.tip = t.nav.langSwitchTip;
+    langBtn.dataset.tipPos = "bottom";
+    langBtn.querySelectorAll<HTMLElement>("[data-lang-opt]").forEach((el) => {
+      el.classList.toggle("active", el.dataset.langOpt === t.lang);
+    });
+  }
 
   const titleEl = document.getElementById("pane-title");
   const subEl = document.getElementById("pane-subtitle");
@@ -598,6 +645,7 @@ function renderApp(): void {
   bindEvents();
   syncPickerDialog();
   syncChangelogDialog();
+  syncGuideDialog();
 
   paneScroll.scrollTop = prevScrollTop;
 
@@ -659,11 +707,14 @@ async function openPickerForUrl(
     const imageCount = items.filter((i) => i.kind === "image" || i.kind === "gif").length;
     const defaultView: PickerViewMode =
       imageCount >= items.length / 2 ? "grid" : "list";
+    const hasOnlyImages =
+      items.length > 0 && items.every((i) => i.kind === "image" || i.kind === "gif");
     state.picker = {
       ...state.picker,
       loading: false,
       result,
       error: null,
+      format: hasOnlyImages ? "Images · Original" : state.picker.format,
       viewMode: defaultView,
       selectedIds: new Set(items.map((i) => i.id)),
     };
@@ -707,6 +758,99 @@ function closeChangelog(): void {
   if (dlg && dlg.open) {
     dlg.close();
   }
+}
+
+function openGuide(tab: GuideTab = "start"): void {
+  hideTooltip(true);
+  state.guide = { open: true, tab };
+  syncGuideDialog();
+}
+
+function closeGuide(): void {
+  state.guide.open = false;
+  const dlg = document.getElementById("guide-dialog") as HTMLDialogElement | null;
+  if (dlg && dlg.open) {
+    dlg.close();
+  }
+}
+
+function syncGuideDialog(): void {
+  const dlg = document.getElementById("guide-dialog") as HTMLDialogElement | null;
+  if (!dlg) return;
+  if (!state.guide.open) {
+    if (dlg.open) dlg.close();
+    return;
+  }
+  const isMac =
+    state.info.os.toLowerCase().includes("mac") ||
+    navigator.platform.toLowerCase().includes("mac");
+  dlg.innerHTML = renderGuideDialogContent(state.guide, currentMessages(), isMac);
+  if (!dlg.open) {
+    dlg.showModal();
+  }
+  bindGuideEvents(dlg);
+}
+
+function bindGuideEvents(dlg: HTMLDialogElement): void {
+  dlg.oncancel = () => {
+    state.guide.open = false;
+  };
+  dlg.onclose = () => {
+    state.guide.open = false;
+  };
+  dlg.onclick = (e) => {
+    if (e.target === dlg) closeGuide();
+  };
+
+  dlg.querySelector("#guide-close-btn")?.addEventListener("click", closeGuide);
+  dlg.querySelector("#guide-done-btn")?.addEventListener("click", closeGuide);
+
+  dlg.querySelectorAll<HTMLButtonElement>("[data-guide-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.guideTab as GuideTab;
+      if (tab) {
+        state.guide.tab = tab;
+        syncGuideDialog();
+      }
+    });
+  });
+
+  dlg.querySelectorAll<HTMLButtonElement>("[data-guide-open-url]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const url = btn.dataset.guideOpenUrl;
+      if (url) void api.openExternalUrl(url);
+    });
+  });
+
+  dlg.querySelectorAll<HTMLButtonElement>("[data-guide-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const val = btn.dataset.guideCopy;
+      if (!val || !navigator.clipboard?.writeText) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        pushToast(currentMessages().guide.copiedToast(val), "ok");
+      } catch {
+        // ignore
+      }
+    });
+  });
+
+  dlg.querySelectorAll<HTMLButtonElement>("[data-guide-goto]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const target = btn.dataset.guideGoto;
+      closeGuide();
+      if (target === "settings" || target === "settings-ext") {
+        await navigateTo("settings");
+        window.setTimeout(() => {
+          const el =
+            target === "settings-ext"
+              ? document.getElementById("set-pair-ext")
+              : document.getElementById("set-update-all-engines");
+          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      }
+    });
+  });
 }
 
 async function runInstallAvailableUpdate(): Promise<void> {
@@ -1483,6 +1627,10 @@ function bindEvents(): void {
     });
   });
 
+  document.getElementById("set-ext-guide")?.addEventListener("click", () => {
+    openGuide("extension");
+  });
+
   document.getElementById("set-pair-ext")?.addEventListener("click", async () => {
     await api.openExtensionPairing(90);
     state.apiStatus = await api.getApiStatus();
@@ -1616,6 +1764,14 @@ async function bootstrap(): Promise<void> {
   // Keyboard shortcuts: Ctrl+1..4 (views), Ctrl+L (focus URL), Ctrl+Shift+V (paste & grab), Esc (clear/close)
   window.addEventListener("keydown", async (e) => {
     if (e.key === "Escape") {
+      if (state.guide.open) {
+        closeGuide();
+        return;
+      }
+      if (state.changelog.open) {
+        closeChangelog();
+        return;
+      }
       if (state.picker.open) {
         closePicker();
         return;

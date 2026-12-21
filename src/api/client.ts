@@ -276,7 +276,7 @@ export const api = {
   async getAppInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
-        version: "5.1.2",
+        version: "5.1.3",
         os: "windows",
         arch: "x86_64",
         appDataDir: "C:\\Users\\Demo\\AppData\\Roaming\\YTGrab",
@@ -415,6 +415,19 @@ export const api = {
   async openFolder(path: string): Promise<void> {
     if (!isTauriRuntime()) return;
     await invoke("open_folder", { path });
+  },
+
+  async openExternalUrl(url: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(url);
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
   },
 
   async pickDirectory(defaultPath?: string): Promise<string | null> {

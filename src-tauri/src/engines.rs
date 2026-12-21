@@ -1,12 +1,14 @@
 use crate::config::ConfigStore;
+use futures_util::StreamExt;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -637,7 +639,7 @@ impl EngineManager {
                 let tmp = self.bin_dir.join(format!("{target_name}.download"));
                 let _ = fs::remove_file(&tmp);
 
-                download_with_curl(spec.id, &url, &tmp, cancel, child_pid, on_progress)?;
+                download_file_native(spec.id, &url, &tmp, cancel, child_pid, on_progress)?;
                 set_executable_permissions(&tmp)?;
                 replace_file(&tmp, &dest)?;
                 Ok(())
@@ -646,7 +648,7 @@ impl EngineManager {
                 let archive = self.bin_dir.join(format!("{}.zip.download", spec.id));
                 let _ = fs::remove_file(&archive);
 
-                download_with_curl(spec.id, &url, &archive, cancel, child_pid, on_progress)?;
+                download_file_native(spec.id, &url, &archive, cancel, child_pid, on_progress)?;
 
                 on_progress(EngineInstallProgress {
                     engine_id: spec.id.to_string(),
@@ -670,7 +672,7 @@ impl EngineManager {
                     let archive = self.bin_dir.join(format!("{}-{idx}.zip.download", spec.id));
                     let _ = fs::remove_file(&archive);
 
-                    download_with_curl(spec.id, &url, &archive, cancel, child_pid, on_progress)?;
+                    download_file_native(spec.id, &url, &archive, cancel, child_pid, on_progress)?;
                     on_progress(EngineInstallProgress {
                         engine_id: spec.id.to_string(),
                         stage: "extracting".to_string(),
@@ -799,35 +801,63 @@ fn portable_download_plan(id: &str) -> Result<Option<DownloadPlan>, String> {
     }
 }
 
-fn resolve_codeberg_asset_url(repo: &str, exact_name: &str) -> Result<String, String> {
-    let curl = find_curl().ok_or_else(|| "curl not found on system.".to_string())?;
-    let api_url = format!("https://codeberg.org/api/v1/repos/{repo}/releases/latest");
-    let mut cmd = Command::new(curl);
-    cmd.args([
-        "-fsSL",
-        "--max-time",
-        "12",
-        "-H",
-        "Accept: application/json",
-        "-H",
-        "User-Agent: OmniGrab/5.1",
-        &api_url,
-    ]);
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-
-    let out = cmd
-        .output()
-        .map_err(|e| format!("Failed to query Codeberg releases for {repo}: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "Codeberg API returned status {} for {repo}",
-            out.status
-        ));
+fn run_async<F, T>(fut: F) -> Result<T, String>
+where
+    F: std::future::Future<Output = Result<T, String>>,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.block_on(fut)
+    } else {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|e| format!("Failed to initialize async HTTP runtime: {e}"))?;
+        rt.block_on(fut)
     }
+}
 
-    let json: serde_json::Value = serde_json::from_slice(&out.stdout)
-        .map_err(|e| format!("Invalid Codeberg API response: {e}"))?;
+fn build_engine_http_client(
+    follow_redirects: bool,
+    timeout_secs: u64,
+) -> Result<reqwest::Client, String> {
+    let policy = if follow_redirects {
+        reqwest::redirect::Policy::limited(10)
+    } else {
+        reqwest::redirect::Policy::none()
+    };
+    reqwest::Client::builder()
+        .user_agent("OmniGrab/5.1")
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(timeout_secs))
+        .redirect(policy)
+        .build()
+        .map_err(|e| format!("Failed to initialize HTTP client: {e}"))
+}
+
+fn fetch_json_native(url: &str, accept: &str, label: &str) -> Result<serde_json::Value, String> {
+    run_async(async move {
+        let client = build_engine_http_client(true, 15)?;
+        let resp = client
+            .get(url)
+            .header(reqwest::header::ACCEPT, accept)
+            .send()
+            .await
+            .map_err(|e| format!("Failed to query {label}: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!(
+                "{label} returned HTTP status {}",
+                resp.status().as_u16()
+            ));
+        }
+        resp.json::<serde_json::Value>()
+            .await
+            .map_err(|e| format!("Invalid {label} response: {e}"))
+    })
+}
+
+fn resolve_codeberg_asset_url(repo: &str, exact_name: &str) -> Result<String, String> {
+    let api_url = format!("https://codeberg.org/api/v1/repos/{repo}/releases/latest");
+    let json = fetch_json_native(&api_url, "application/json", &format!("Codeberg ({repo})"))?;
     let assets = json
         .get("assets")
         .and_then(|v| v.as_array())
@@ -850,32 +880,12 @@ fn resolve_codeberg_asset_url(repo: &str, exact_name: &str) -> Result<String, St
 }
 
 fn resolve_github_asset_url(repo: &str, contains: &str, suffix: &str) -> Result<String, String> {
-    let curl = find_curl().ok_or_else(|| "curl not found on system.".to_string())?;
     let api_url = format!("https://api.github.com/repos/{repo}/releases/latest");
-    let mut cmd = Command::new(curl);
-    cmd.args([
-        "-fsSL",
-        "-H",
-        "Accept: application/vnd.github+json",
-        "-H",
-        "User-Agent: OmniGrab/5.1",
+    let json = fetch_json_native(
         &api_url,
-    ]);
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-
-    let out = cmd
-        .output()
-        .map_err(|e| format!("Failed to query GitHub releases for {repo}: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "GitHub API returned status {} for {repo}",
-            out.status
-        ));
-    }
-
-    let json: serde_json::Value = serde_json::from_slice(&out.stdout)
-        .map_err(|e| format!("Invalid GitHub API response: {e}"))?;
+        "application/vnd.github+json",
+        &format!("GitHub ({repo})"),
+    )?;
     let assets = json
         .get("assets")
         .and_then(|v| v.as_array())
@@ -897,6 +907,159 @@ fn resolve_github_asset_url(repo: &str, contains: &str, suffix: &str) -> Result<
     ))
 }
 
+/// Downloads an engine binary or archive using native Rust `reqwest` (`rustls-tls`),
+/// avoiding Windows `curl.exe` Schannel revocation (`exit code 35`) issues.
+/// Automatically retries transient network errors, and falls back to `curl --ssl-no-revoke`
+/// only if a corporate/antivirus MITM proxy rejects rustls's bundled WebPKI roots.
+fn download_file_native<F>(
+    engine_id: &str,
+    url: &str,
+    dest: &Path,
+    cancel: &Arc<AtomicBool>,
+    child_pid: &Arc<Mutex<Option<u32>>>,
+    on_progress: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(EngineInstallProgress),
+{
+    let mut last_err = String::new();
+    let mut saw_tls_error = false;
+
+    for attempt in 0..3 {
+        if cancel.load(Ordering::SeqCst) {
+            let _ = fs::remove_file(dest);
+            return Err("Download cancelled.".to_string());
+        }
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(800 * attempt as u64));
+        }
+
+        match download_once_reqwest(engine_id, url, dest, cancel, on_progress) {
+            Ok(()) => return Ok(()),
+            Err(err) => {
+                let _ = fs::remove_file(dest);
+                if cancel.load(Ordering::SeqCst) {
+                    return Err("Download cancelled.".to_string());
+                }
+                let low = err.to_ascii_lowercase();
+                if low.contains("tls")
+                    || low.contains("ssl")
+                    || low.contains("certificate")
+                    || low.contains("handshake")
+                {
+                    saw_tls_error = true;
+                    last_err = err;
+                    break;
+                }
+                // Don't retry permanent 4xx errors or disk write errors
+                if low.contains("unavailable on the server") || low.contains("could not write") {
+                    return Err(err);
+                }
+                last_err = err;
+            }
+        }
+    }
+
+    // Fallback to system curl with `--ssl-no-revoke` only for corporate/antivirus MITM CA cases
+    if saw_tls_error && find_curl().is_some() {
+        if download_with_curl(engine_id, url, dest, cancel, child_pid, on_progress).is_ok() {
+            return Ok(());
+        }
+    }
+
+    Err(last_err)
+}
+
+fn download_once_reqwest<F>(
+    engine_id: &str,
+    url: &str,
+    dest: &Path,
+    cancel: &Arc<AtomicBool>,
+    on_progress: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(EngineInstallProgress),
+{
+    run_async(async {
+        let client = build_engine_http_client(true, 600)?;
+        let resp = client.get(url).send().await.map_err(|e| {
+            let msg = e.to_string();
+            let low = msg.to_ascii_lowercase();
+            if e.is_timeout() {
+                format!("Connection timed out while downloading {engine_id}. Check your internet connection and retry.")
+            } else if low.contains("certificate") || low.contains("tls") || low.contains("ssl") || low.contains("handshake") {
+                format!("Secure connection (TLS/SSL) failed while downloading {engine_id}. Check your system clock or proxy.")
+            } else if e.is_connect() {
+                format!("Could not connect to the download server for {engine_id}. Check your internet connection or firewall.")
+            } else {
+                format!("Network error while downloading {engine_id}: {msg}")
+            }
+        })?;
+
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(format!(
+                "The download file for {engine_id} is currently unavailable on the server (HTTP {}). Try again later.",
+                status.as_u16()
+            ));
+        }
+
+        let total = resp.content_length();
+        let file = File::create(dest).map_err(|e| {
+            format!("Could not write {engine_id} to disk: {e}. Check free disk space and antivirus.")
+        })?;
+        let mut writer = BufWriter::with_capacity(64 * 1024, file);
+
+        let mut downloaded: u64 = 0;
+        let mut last_pct: Option<u8> = None;
+        let mut last_mb: u64 = 0;
+        let mut stream = resp.bytes_stream();
+
+        while let Some(chunk_res) = stream.next().await {
+            if cancel.load(Ordering::SeqCst) {
+                return Err("Download cancelled.".to_string());
+            }
+            let chunk = chunk_res.map_err(|_| {
+                format!("Download of {engine_id} was interrupted before finishing. Please try again.")
+            })?;
+            writer.write_all(&chunk).map_err(|e| {
+                format!("Could not write {engine_id} to disk: {e}. Check free disk space and antivirus.")
+            })?;
+            downloaded += chunk.len() as u64;
+
+            if let Some(tot) = total.filter(|&t| t > 0) {
+                let raw_pct = ((downloaded as f64 / tot as f64) * 100.0).round().clamp(0.0, 100.0) as u8;
+                let scaled = (raw_pct as u16 * 88 / 100) as u8;
+                if last_pct != Some(scaled) {
+                    last_pct = Some(scaled);
+                    on_progress(EngineInstallProgress {
+                        engine_id: engine_id.to_string(),
+                        stage: "downloading".to_string(),
+                        percent: Some(scaled),
+                        message: format!("Downloading... {raw_pct}%"),
+                    });
+                }
+            } else {
+                let mb = downloaded / (1024 * 1024);
+                if mb > last_mb {
+                    last_mb = mb;
+                    on_progress(EngineInstallProgress {
+                        engine_id: engine_id.to_string(),
+                        stage: "downloading".to_string(),
+                        percent: None,
+                        message: format!("Downloading... {mb} MB"),
+                    });
+                }
+            }
+        }
+
+        writer.flush().map_err(|e| {
+            format!("Could not finish writing {engine_id} to disk: {e}")
+        })?;
+        Ok(())
+    })
+}
+
 fn download_with_curl<F>(
     engine_id: &str,
     url: &str,
@@ -910,6 +1073,8 @@ where
 {
     let curl = find_curl().ok_or_else(|| "curl is not available on this system.".to_string())?;
     let mut cmd = Command::new(curl);
+    #[cfg(target_os = "windows")]
+    cmd.arg("--ssl-no-revoke");
     cmd.args([
         "-fL",
         "--progress-bar",
@@ -1317,29 +1482,26 @@ fn github_repo_for_engine(id: &str) -> Option<&'static str> {
     }
 }
 
-/// Fetches the latest GitHub release tag via a lightweight HEAD redirect check
-/// (no GitHub API rate limit, ~500 bytes).
+/// Fetches the latest GitHub release tag via a lightweight native HEAD redirect check
+/// (no GitHub API rate limit, no external curl dependency).
 pub fn fetch_latest_github_tag(repo: &str) -> Result<String, String> {
-    let curl = find_curl().ok_or_else(|| "curl not found on system.".to_string())?;
     let url = format!("https://github.com/{repo}/releases/latest");
-    let mut cmd = Command::new(curl);
-    cmd.args([
-        "-sI",
-        "--max-time",
-        "8",
-        "-H",
-        "User-Agent: OmniGrab/5.1",
-        &url,
-    ]);
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-
-    let out = cmd
-        .output()
-        .map_err(|e| format!("Failed checking latest release for {repo}: {e}"))?;
-    let headers = String::from_utf8_lossy(&out.stdout);
-    parse_github_tag_from_headers(&headers)
-        .ok_or_else(|| format!("Could not resolve latest tag for {repo}"))
+    run_async(async move {
+        let client = build_engine_http_client(false, 10)?;
+        let resp = client
+            .head(&url)
+            .send()
+            .await
+            .map_err(|e| format!("Failed checking latest release for {repo}: {e}"))?;
+        let loc = resp
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        let header_line = format!("location: {loc}\r\n");
+        parse_github_tag_from_headers(&header_line)
+            .ok_or_else(|| format!("Could not resolve latest tag for {repo}"))
+    })
 }
 
 pub fn parse_github_tag_from_headers(headers: &str) -> Option<String> {
@@ -1514,5 +1676,53 @@ mod tests {
             "2.1.4"
         );
         assert_eq!(format_engine_version("yt-dlp", "2026.12.14"), "2026.12.14");
+    }
+
+    #[test]
+    fn downloads_file_via_native_reqwest_and_reports_progress() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let payload = vec![b'A'; 128 * 1024];
+        let payload_clone = payload.clone();
+
+        let (addr, server_handle) = rt.block_on(async move {
+            let app = axum::Router::new().route(
+                "/bin.exe",
+                axum::routing::get(move || {
+                    let body = payload_clone.clone();
+                    async move { body }
+                }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let handle = tokio::spawn(async move {
+                let _ = axum::serve(listener, app).await;
+            });
+            (addr, handle)
+        });
+
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dest = std::env::temp_dir().join(format!("omnigrab-reqwest-test-{nanos}.bin"));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let pid = Arc::new(Mutex::new(None));
+        let mut stages = Vec::new();
+
+        let url = format!("http://{addr}/bin.exe");
+        download_file_native("yt-dlp", &url, &dest, &cancel, &pid, &mut |p| {
+            stages.push(p.percent);
+        })
+        .unwrap();
+
+        let saved = fs::read(&dest).unwrap();
+        assert_eq!(saved.len(), payload.len());
+        assert!(!stages.is_empty());
+
+        let _ = fs::remove_file(&dest);
+        server_handle.abort();
     }
 }

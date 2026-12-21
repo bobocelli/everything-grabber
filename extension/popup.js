@@ -19,6 +19,10 @@ let langPref = "auto";
 let themePref = "auto";
 let lastJobs = [];
 let currentView = "";
+let defaultAppFormat = "Video · Best quality (MP4)";
+let userPickedFormat = false;
+const AUTO_FORMAT = "__auto__";
+const IMAGE_PAGE = /^https?:\/\/(?:www\.)?(?:youtube\.com\/(?:post\/|channel\/[^/]+\/community)|imgbox\.com\/|ibb\.co\/|pixhost\.to\/|postimg\.cc\/|jpe?g\d*\.[a-z]{2,6}\/)|\.(?:jpe?g|png|webp|avif|gif)(?:[?#]|$)/i;
 
 const $ = (id) => document.getElementById(id);
 const t = () => DICT[lang] || DICT.en;
@@ -67,6 +71,7 @@ function applyLanguage(pref) {
   $("whatToGrab").textContent = s.whatToGrab;
   $("url").placeholder = s.urlPlaceholder;
   $("format").setAttribute("aria-label", s.formatLabel);
+  updateAutoFormatLabel();
   $("allFilesLabel").textContent = s.allFiles;
   $("playlistWrap").title = s.allFilesTitle;
   $("goLabel").textContent = s.download;
@@ -604,6 +609,35 @@ function renderSources() {
   }
 }
 
+function isImageContext(src, url) {
+  return Boolean((src && src.isImages) || IMAGE_PAGE.test(url || ""));
+}
+
+function updateAutoFormatLabel() {
+  const sel = $("format");
+  if (!sel || !sel.options.length) return;
+  const opt = [...sel.options].find((o) => o.value === AUTO_FORMAT);
+  if (!opt) return;
+  const src = currentSource();
+  const url = ($("url") && $("url").value.trim()) || tabUrl;
+  opt.textContent = isImageContext(src, url) ? t().formatAutoImages : t().formatAuto;
+}
+
+function syncSmartFormat() {
+  const sel = $("format");
+  if (!sel || !sel.options.length) return;
+  updateAutoFormatLabel();
+  if (userPickedFormat) return;
+  const src = currentSource();
+  const url = ($("url") && $("url").value.trim()) || tabUrl;
+  if (isImageContext(src, url)) {
+    const imgOpt = [...sel.options].find((o) => /images/i.test(o.value));
+    sel.value = src && src.isImages && imgOpt ? imgOpt.value : AUTO_FORMAT;
+  } else if (src && src.kind === "page") {
+    sel.value = AUTO_FORMAT;
+  }
+}
+
 function pick(i) {
   chosen = i;
   const item = sources[i];
@@ -614,6 +648,8 @@ function pick(i) {
     const sel = $("format");
     const imgOpt = [...sel.options].find((o) => /images/i.test(o.value));
     if (imgOpt) sel.value = imgOpt.value;
+  } else {
+    syncSmartFormat();
   }
   renderSources();
   refreshLogin();
@@ -732,6 +768,7 @@ async function fillFromTab() {
   sources = buildSources(scanResult);
   const matchIdx = sources.findIndex((x) => x.url === typed);
   chosen = matchIdx >= 0 ? matchIdx : (sources.length ? 0 : -1);
+  syncSmartFormat();
   renderSources();
 
   if (ALBUM_PAGE.test(tabUrl)) {
@@ -850,8 +887,14 @@ async function refresh() {
 
   const sel = $("format");
   const formats = Array.isArray(st.formats) ? st.formats : [];
-  if (sel.options.length !== formats.length) {
+  if (st.default_format) defaultAppFormat = st.default_format;
+  const expectedLen = formats.length + 1;
+  if (sel.options.length !== expectedLen) {
     sel.textContent = "";
+    const autoOpt = document.createElement("option");
+    autoOpt.value = AUTO_FORMAT;
+    autoOpt.textContent = t().formatAuto;
+    sel.appendChild(autoOpt);
     formats.forEach((f) => {
       const o = document.createElement("option");
       o.value = f;
@@ -859,7 +902,14 @@ async function refresh() {
       sel.appendChild(o);
     });
     const saved = (await chrome.storage.local.get("format")).format;
-    sel.value = saved && formats.includes(saved) ? saved : (st.default_format || formats[0] || "");
+    if (saved && (saved === AUTO_FORMAT || formats.includes(saved))) {
+      sel.value = saved;
+    } else {
+      sel.value = AUTO_FORMAT;
+    }
+    syncSmartFormat();
+  } else {
+    updateAutoFormatLabel();
   }
 
   renderJobs(st.jobs);
@@ -899,6 +949,10 @@ $("langToggle").addEventListener("click", async () => {
   applyLanguage(next);
 });
 
+$("format").addEventListener("change", () => {
+  userPickedFormat = true;
+});
+
 $("go").addEventListener("click", async () => {
   const url = $("url").value.trim();
   if (/^blob:/i.test(url)) return flash(t().errBlob, true);
@@ -906,8 +960,14 @@ $("go").addEventListener("click", async () => {
 
   const src = currentSource();
   const kind = src ? src.kind : "page";
-  const format = $("format").value;
-  await chrome.storage.local.set({ format });
+  const selectedFmt = $("format").value;
+  const format =
+    selectedFmt === AUTO_FORMAT
+      ? (isImageContext(src, url) ? "Images · Original" : (defaultAppFormat || "Video · Best quality (MP4)"))
+      : selectedFmt;
+  if (userPickedFormat) {
+    await chrome.storage.local.set({ format: selectedFmt });
+  }
   $("go").disabled = true;
 
   try {

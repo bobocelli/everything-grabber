@@ -169,6 +169,9 @@ export function renderPickerDialogContent(
       return `<option value="${escapeHtml(f)}" ${f === state.format ? "selected" : ""}>${escapeHtml(label)}</option>`;
     })
     .join("");
+  const hasVideoOrAudio = allItems.some((i) => i.kind === "video" || i.kind === "audio");
+  const hasOnlyImages =
+    allItems.length > 0 && allItems.every((i) => i.kind === "image" || i.kind === "gif");
 
   let bodyHtml = "";
   if (allItems.length === 0) {
@@ -291,9 +294,17 @@ export function renderPickerDialogContent(
         <span class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-secondary);">
           ${escapeHtml(t.picker.selectedSummary(selectedItems.length, allItems.length, sizeText))}
         </span>
-        <select id="picker-format-select" class="select-input" style="height:32px;font-size:12px;" aria-label="${escapeHtml(t.home.presetLabel)}">
-          ${formatOptions}
-        </select>
+        ${
+          hasVideoOrAudio
+            ? `<select id="picker-format-select" class="select-input" style="height:32px;font-size:12px;" aria-label="${escapeHtml(t.home.presetLabel)}">
+                 ${formatOptions}
+               </select>`
+            : `<span class="badge done">${icons.image(12)} ${escapeHtml(
+                hasOnlyImages
+                  ? (t.formats["Images · Original"] ?? t.picker.originalFilesBadge)
+                  : t.picker.originalFilesBadge,
+              )}</span>`
+        }
       </div>
       <div style="display:flex;gap:8px;">
         <button type="button" class="btn-fluent-secondary" id="picker-cancel-btn">${escapeHtml(t.picker.cancel)}</button>

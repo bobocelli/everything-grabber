@@ -151,6 +151,11 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
   - **Plain-language bilingual errors (`IT`/`EN`)**: expanded `humanize_error` in `src-tauri/src/engine/util.rs`, replaced raw `curl exit status` strings in `engines.rs`, and added `src/ui/errors.ts` so every error across Settings, Queue, Picker, and Updater is human-readable and localized with zero raw technical codes.
   - **Custom instant tooltips**: built `src/ui/tooltip.ts` (top-layer `popover="manual"` + fixed fallback, WCAG 1.4.13 Escape/hover/focus compliant, 0ms warm-switching, directional arrow, viewport auto-flip) styled in Liquid Glass / Sculpted Dark and wired across Sidebar, Home, Queue, Job Cards, Picker, Stats, and Settings.
   - Bumped app version to `5.1.2` across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src/api/client.ts`, `src/main.ts`, `CHANGELOG.md`, and `src/data/changelog.ts`.
+- **2026-12-21 (v5.1.3 — Native Rust Engine Downloader, In-App Quick Guide & Release Extension Zip)**:
+  - **Eliminated Windows `curl exit code 35`**: switched `src-tauri/src/engines.rs` from spawning external `curl.exe` to native Rust `reqwest` (`rustls-tls`) for GitHub/Codeberg release queries, tag checks, and streaming binary downloads (with automatic retry and `--ssl-no-revoke` fallback only for corporate/antivirus MITM proxies).
+  - **Built-in bilingual Quick Guide (`src/views/guide.ts`)**: added a 4-tab `<dialog>` guide reachable from the sidebar footer (*Guida rapida / Quick guide*) and Settings → Browser extension (*Setup guide*), with step-by-step extension installation, 1-click copy for `chrome://extensions` / `edge://extensions`, direct jump to pairing, login/Cloudflare guidance, keyboard shortcuts, and troubleshooting.
+  - **Bundled `OmniGrab-Extension.zip` in `.github/workflows/release.yml`**: automatically zips `extension/` and uploads `OmniGrab-Extension.zip` to every GitHub Release alongside the Windows & macOS installers.
+  - Updated repository URLs to `bobocelli/omnigrab` and bumped version to `5.1.3`.
 
 ---
 

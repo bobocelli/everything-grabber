@@ -45,6 +45,90 @@ export interface VersionComparison {
  */
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "5.1.3",
+    date: "2026-12-21",
+    tagline: {
+      it: "Download motori nativo Rust (fix curl 35 su Windows), Guida rapida in-app e pacchetto estensione nelle Release.",
+      en: "Native Rust engine downloader (fixes Windows curl 35), in-app Quick Guide, and bundled extension zip in Releases.",
+    },
+    highlights: [
+      {
+        category: "engine",
+        title: {
+          it: "Download motori nativo (niente più curl exit code 35)",
+          en: "Native Rust engine downloader (fixes curl exit code 35)",
+        },
+        detail: {
+          it: "I motori standalone (yt-dlp, gallery-dl, FFmpeg, aria2c, Deno) ora vengono scaricati direttamente dal client HTTP nativo di Rust (rustls-tls), eliminando gli errori SSL/TLS di curl.exe su Windows con VPN o antivirus.",
+          en: "Standalone engines (yt-dlp, gallery-dl, FFmpeg, aria2c, Deno) now download via OmniGrab's native Rust HTTP client (rustls-tls), eliminating Windows curl.exe SSL/TLS revocation failures.",
+        },
+      },
+      {
+        category: "feature",
+        title: {
+          it: "Guida rapida integrata in italiano e inglese",
+          en: "Built-in bilingual Quick Guide",
+        },
+        detail: {
+          it: "Nuova finestra Guida dalla barra laterale e dalle Impostazioni con istruzioni passo-passo per installare e abbinare l'estensione browser, gestire login/Cloudflare e usare le scorciatoie.",
+          en: "New Quick Guide dialog from the sidebar and Settings with step-by-step browser extension installation & pairing instructions, login/Cloudflare tips, and keyboard shortcuts.",
+        },
+      },
+      {
+        category: "ux",
+        title: {
+          it: "OmniGrab-Extension.zip pronto nelle Release GitHub",
+          en: "Ready-to-use OmniGrab-Extension.zip in GitHub Releases",
+        },
+        detail: {
+          it: "Ogni release su GitHub allega automaticamente lo zip dell'estensione browser accanto agli installer Windows e macOS, così chi scarica l'app può aggiungerla in pochi secondi.",
+          en: "Every GitHub Release now attaches a ready-to-unzip OmniGrab-Extension.zip right next to the Windows and macOS installers.",
+        },
+      },
+      {
+        category: "ux",
+        title: {
+          it: "Toggle IT / EN rapido in alto e formato automatico intelligente",
+          en: "One-click IT / EN header toggle & smart Auto format",
+        },
+        detail: {
+          it: "Nuovo selettore IT / EN sempre visibile nell'intestazione dell'app; nell'estensione e nel Selettore file le pagine di immagini non mostrano più un formato Audio/MP3 fuorviante ma rilevano automaticamente la qualità originale.",
+          en: "Always-visible IT / EN switch in the app header; the browser extension and File Picker now automatically show Auto / Images · Original quality on photo pages instead of a misleading Audio/MP3 preset.",
+        },
+      },
+    ],
+    added: [
+      {
+        it: "Guida rapida in-app (Primi passi, Estensione, Siti e login, Scorciatoie e aiuti) con pulsanti per aprire le Release, copiare chrome://extensions e andare direttamente all'abbinamento.",
+        en: "In-app Quick Guide (Quick start, Extension, Sites & login, Shortcuts & tips) with one-click buttons to open Releases, copy chrome://extensions, and jump straight to pairing.",
+      },
+      {
+        it: "Toggle rapido IT / EN nell'intestazione dell'app.",
+        en: "One-click IT / EN language toggle in the app header.",
+      },
+      {
+        it: "Allegato automatico OmniGrab-Extension.zip in ogni GitHub Release.",
+        en: "Automatic OmniGrab-Extension.zip attachment on every GitHub Release.",
+      },
+    ],
+    changed: [
+      {
+        it: "Estensione browser (v5.1.3): opzione «Auto · Automatico per questa pagina» / «Auto · Immagini» e Selettore file intelligente che nasconde il menu Audio/Video quando tutti i file sono immagini.",
+        en: "Browser extension (v5.1.3): smart \"Auto · Best for this page\" / \"Auto · Images\" option, and File Picker hides irrelevant Audio/Video format dropdowns when all items are images.",
+      },
+    ],
+    fixed: [
+      {
+        it: "Risolti gli errori SSL/TLS (curl exit code 35) durante il download dei motori su Windows sostituendo curl.exe con il client HTTP nativo Rust (reqwest + rustls-tls) e fallback --ssl-no-revoke.",
+        en: "Fixed SSL/TLS errors (curl exit code 35) when downloading engines on Windows by switching to native Rust reqwest (rustls-tls) with --ssl-no-revoke fallback.",
+      },
+      {
+        it: "Risolto il pulsante menu hamburger visibile e inattivo su finestre desktop larghe (ora appare solo quando la finestra è stretta e apre il menu laterale).",
+        en: "Fixed the hamburger menu button appearing inactive on wide desktop windows (now only shown on narrow windows where it toggles the sidebar drawer).",
+      },
+    ],
+  },
+  {
     version: "5.1.2",
     date: "2026-12-21",
     tagline: {

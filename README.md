@@ -40,12 +40,13 @@ Download the latest native installer from [GitHub Releases](https://github.com/b
 
 ## Browser Extension (Chrome, Arc, Edge, Brave)
 
-The unpacked Manifest V3 extension in `extension/` communicates strictly with OmniGrab on your local machine (`127.0.0.1`).
+The unpacked Manifest V3 extension (`OmniGrab-Extension.zip` on [GitHub Releases](https://github.com/bobocelli/omnigrab/releases/latest), or `extension/` in this repository) communicates strictly with OmniGrab on your local machine (`127.0.0.1`).
 
-1. Open `chrome://extensions` (or your browser's extensions page) and enable **Developer mode**.
-2. Click **Load unpacked** and select the `extension` folder from this repository.
-3. In OmniGrab, open **Settings → Browser Extension → Open pairing window (90s)**.
-4. Click the OmniGrab toolbar icon → **Connect**.
+1. Download and unzip `OmniGrab-Extension.zip` into a permanent folder (keep it on disk — your browser loads the extension from it).
+2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`) and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder (containing `manifest.json`).
+4. In OmniGrab, open **Settings → Browser Extension → Start pairing (90s)** (or follow the built-in **Quick guide** from the sidebar).
+5. Click the OmniGrab toolbar icon → **Pair**.
 
 **Included features:**
 - `Ctrl+Shift+Y` shortcut to open the popup on any tab.

@@ -8,6 +8,8 @@ export interface Messages {
     profile: string;
     settings: string;
     openDownloads: string;
+    openGuide: string;
+    langSwitchTip: string;
     extensionReady: string;
     extensionOffline: string;
     previewBadge: string;
@@ -128,6 +130,7 @@ export interface Messages {
     downloadSelected: (n: number) => string;
     emptyFilter: string;
     noItems: string;
+    originalFilesBadge: string;
     retryProbe: string;
   };
   profile: {
@@ -224,6 +227,7 @@ export interface Messages {
     extensionPaired: string;
     extensionNotPaired: string;
     startPairing: string;
+    extensionSetupGuide: string;
     pairingCountdown: (secs: number) => string;
     resetToken: string;
     tokenResetDone: string;
@@ -274,6 +278,53 @@ export interface Messages {
     releaseCount: (count: number) => string;
     close: string;
   };
+  guide: {
+    title: string;
+    subtitle: string;
+    tabStart: string;
+    tabExtension: string;
+    tabSites: string;
+    tabTips: string;
+    startStep1Title: string;
+    startStep1Body: string;
+    startStep2Title: string;
+    startStep2Body: string;
+    startStep3Title: string;
+    startStep3Body: string;
+    openSettingsBtn: string;
+    extIntro: string;
+    extStep1Title: string;
+    extStep1Body: string;
+    openReleasesBtn: string;
+    copyLinkBtn: string;
+    extStep2Title: string;
+    extStep2Li1: string;
+    extStep2Li2: string;
+    extStep2Li3: string;
+    copyChromeExtBtn: string;
+    copyEdgeExtBtn: string;
+    extStep3Title: string;
+    extStep3Body: string;
+    goToPairingBtn: string;
+    sitesLoginTitle: string;
+    sitesLoginBody: string;
+    sitesBotTitle: string;
+    sitesBotBody: string;
+    sitesLimitsTitle: string;
+    sitesLimitsBody: string;
+    tipsShortcutsTitle: string;
+    scSwitchViews: string;
+    scFocusUrl: string;
+    scPasteGrab: string;
+    scEsc: string;
+    tipsTroubleshootTitle: string;
+    tipsTroubleshoot1: string;
+    tipsTroubleshoot2: string;
+    tipsTroubleshoot3: string;
+    copiedToast: (val: string) => string;
+    footerNote: string;
+    close: string;
+  };
   common: {
     previewSampleNotice: string;
     errorPrefix: string;
@@ -284,6 +335,7 @@ export interface Messages {
     navProfile: string;
     navSettings: string;
     sidebarDownloads: string;
+    sidebarGuide: string;
     sidebarExtOnline: (port: number) => string;
     sidebarExtOffline: string;
     pasteUrl: string;
@@ -329,6 +381,7 @@ export interface Messages {
     settingsEngineUpToDate: (name: string) => string;
     settingsEngineRemove: (name: string) => string;
     settingsPairExt: string;
+    settingsExtGuide: string;
     settingsResetToken: string;
     settingsOpenChangelog: string;
     settingsCheckAppUpdate: string;

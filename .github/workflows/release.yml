@@ -64,7 +64,25 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "OmniGrab v__VERSION__"
-          releaseBody: "Native installers for Windows (.exe / .msi) and macOS Universal (.dmg). See CHANGELOG.md for full release notes."
+          releaseBody: "Native installers for Windows (.exe / .msi), macOS Universal (.dmg), and the companion browser extension (OmniGrab-Extension.zip). See CHANGELOG.md for full release notes."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+  upload-extension:
+    needs: publish-tauri
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package browser extension zip
+        run: |
+          cd extension
+          zip -r ../OmniGrab-Extension.zip . -x "*.DS_Store"
+
+      - name: Upload OmniGrab-Extension.zip to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" OmniGrab-Extension.zip --clobber

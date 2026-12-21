@@ -2,6 +2,20 @@
 
 All notable changes to OmniGrab (formerly YTGrab) are documented in this file.
 
+## [5.1.3] — 2026-12-21
+
+### Added
+- **In-app Quick Guide modal (`IT`/`EN`)**: reachable anytime from the sidebar (*Guida rapida* / *Quick guide*) or Settings → Browser extension (*Setup guide*), covering one-click engine setup, step-by-step browser extension installation (`OmniGrab-Extension.zip`, `chrome://extensions` / `edge://extensions` copy buttons, 1-click pairing), site login & Cloudflare tips, keyboard shortcuts, and troubleshooting.
+- **Quick `IT / EN` language toggle in the app header**: switch between Italian and English in one click from any view without opening Settings.
+- **Bundled `OmniGrab-Extension.zip` in GitHub Releases**: release builds now automatically attach a ready-to-unzip browser extension package alongside the Windows and macOS installers.
+
+### Changed
+- **Smart Auto format in the browser extension & Picker**: the extension now defaults to **Auto · Best for this page** (or **Auto · Images (Original quality)** on image/YouTube Post pages) instead of showing a stale Audio/MP3 selection on photo pages; in the desktop File Picker, image-only collections now display an **Images · Original quality** badge instead of an irrelevant Audio/Video format dropdown.
+
+### Fixed
+- **Fixed `curl exit code 35` SSL/TLS errors on Windows**: replaced external `curl.exe` calls in the Engine Manager with OmniGrab's native Rust HTTP client (`reqwest` + `rustls-tls`) with byte-accurate progress and automatic retry, falling back to `curl --ssl-no-revoke` only for corporate/antivirus MITM proxies.
+- **Fixed desktop hamburger menu button**: no longer appears as a non-functional button on wide desktop windows (only shown when the window is narrow enough to collapse the sidebar drawer).
+
 ## [5.1.2] — 2026-12-21
 
 ### Added

@@ -336,6 +336,9 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             <span class="setting-hint">${escapeHtml(t.settings.extensionHint)}</span>
           </div>
           <div class="setting-control">
+            <button type="button" class="btn-subtle" id="set-ext-guide" data-tip="${escapeHtml(t.tips.settingsExtGuide)}">
+              ${icons.help(13)} ${escapeHtml(t.settings.extensionSetupGuide)}
+            </button>
             <button type="button" class="btn-subtle ${pairingActive ? "active" : ""}" id="set-pair-ext" data-tip="${escapeHtml(t.tips.settingsPairExt)}">
               ${icons.plug(13)} ${escapeHtml(pairingActive ? t.settings.pairingCountdown(state.apiStatus.pairingLeft) : t.settings.startPairing)}
             </button>
