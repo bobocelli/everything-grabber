@@ -1,8 +1,14 @@
+pub mod api;
 pub mod config;
+pub mod engine;
 pub mod engines;
 pub mod stats;
 
+use api::{ApiCallbacks, ApiServerState, ApiStatus};
 use config::{AppConfig, ConfigStore};
+use engine::queue::{QueueJob, QueueManager};
+use engine::util::CleanupReport;
+use engine::{JobExtras, ProbeResult, AVAILABLE_FORMATS};
 use engines::{EngineInstallProgress, EngineManager, EngineStatus};
 use serde::Serialize;
 use stats::{StatsSnapshot, StatsStore};
@@ -163,6 +169,101 @@ fn open_folder(app: tauri::AppHandle, path: String) -> Result<(), String> {
         .map_err(|e| format!("Failed to open folder: {e}"))
 }
 
+// --- Download Engine & Queue Commands ---
+
+#[tauri::command]
+fn get_formats() -> Vec<String> {
+    AVAILABLE_FORMATS.iter().map(|s| s.to_string()).collect()
+}
+
+#[tauri::command]
+async fn probe_url(
+    engines: State<'_, Arc<EngineManager>>,
+    config_store: State<'_, Arc<ConfigStore>>,
+    url: String,
+    playlist: Option<bool>,
+    extras: Option<JobExtras>,
+) -> Result<ProbeResult, String> {
+    let cfg = config_store.get();
+    engine::prober::probe_url(
+        &engines,
+        &url,
+        playlist.unwrap_or(cfg.playlist),
+        extras.as_ref(),
+        &cfg,
+    )
+    .await
+}
+
+#[tauri::command]
+fn enqueue_download(
+    queue: State<'_, Arc<QueueManager>>,
+    url: String,
+    format: Option<String>,
+    playlist: Option<bool>,
+    extras: Option<JobExtras>,
+) -> Result<QueueJob, String> {
+    queue.enqueue(url, format, playlist.unwrap_or(false), extras)
+}
+
+#[tauri::command]
+fn list_queue(queue: State<'_, Arc<QueueManager>>) -> Vec<QueueJob> {
+    queue.list_jobs()
+}
+
+#[tauri::command]
+fn cancel_job(queue: State<'_, Arc<QueueManager>>, job_id: u64) -> bool {
+    queue.cancel_job(job_id)
+}
+
+#[tauri::command]
+fn stop_all_jobs(queue: State<'_, Arc<QueueManager>>) {
+    queue.stop_all();
+}
+
+#[tauri::command]
+fn retry_job(queue: State<'_, Arc<QueueManager>>, job_id: u64) -> bool {
+    queue.retry_job(job_id)
+}
+
+#[tauri::command]
+fn remove_job(queue: State<'_, Arc<QueueManager>>, job_id: u64) -> bool {
+    queue.remove_job(job_id)
+}
+
+#[tauri::command]
+fn clear_finished_jobs(queue: State<'_, Arc<QueueManager>>) -> usize {
+    queue.clear_finished()
+}
+
+#[tauri::command]
+fn cleanup_leftover_files(
+    config_store: State<'_, Arc<ConfigStore>>,
+) -> Result<CleanupReport, String> {
+    let dir = std::path::PathBuf::from(config_store.get().download_dir);
+    engine::util::cleanup_leftovers(&dir)
+}
+
+// --- Local Extension API Commands ---
+
+#[tauri::command]
+fn get_api_status(api_state: State<'_, Arc<ApiServerState>>) -> ApiStatus {
+    api_state.status()
+}
+
+#[tauri::command]
+fn open_extension_pairing(
+    api_state: State<'_, Arc<ApiServerState>>,
+    seconds: Option<u64>,
+) -> u64 {
+    api_state.open_pairing(seconds.unwrap_or(90))
+}
+
+#[tauri::command]
+fn reset_extension_token(api_state: State<'_, Arc<ApiServerState>>) -> Result<String, String> {
+    api_state.reset_token()
+}
+
 #[cfg(desktop)]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Open YTGrab", true, None::<&str>)?;
@@ -209,6 +310,9 @@ fn show_main_window(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Always purge any stale temporary cookie files from prior sessions on startup.
+    engine::cookies::purge_all_cookie_files();
+
     let data_dir = config::app_data_dir();
     let config_store = Arc::new(ConfigStore::new(data_dir.join("config.json")));
     let stats_store = Arc::new(StatsStore::new(data_dir.join("stats.json")));
@@ -218,12 +322,23 @@ pub fn run() {
     ));
     engines::init_global_manager(Arc::clone(&engine_manager));
 
+    let queue_manager = QueueManager::new(
+        data_dir.join("queue.json"),
+        Arc::clone(&config_store),
+        Arc::clone(&stats_store),
+        Arc::clone(&engine_manager),
+    );
+
     let tray_config = Arc::clone(&config_store);
+    let exit_queue = Arc::clone(&queue_manager);
+    let setup_queue = Arc::clone(&queue_manager);
+    let setup_config = Arc::clone(&config_store);
 
     let builder = tauri::Builder::default()
         .manage(config_store)
         .manage(stats_store)
         .manage(engine_manager)
+        .manage(queue_manager)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init());
@@ -240,7 +355,37 @@ pub fn run() {
         ));
 
     builder
-        .setup(|app| {
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            setup_queue.set_event_hook(Arc::new(move |jobs| {
+                let _ = handle.emit("queue-updated", jobs);
+            }));
+            setup_queue.start_dispatcher();
+
+            let h_show = app.handle().clone();
+            let h_folder = app.handle().clone();
+            let h_paired = app.handle().clone();
+            let h_pick = app.handle().clone();
+
+            let api_state = ApiServerState::new(
+                Arc::clone(&setup_config),
+                Arc::clone(&setup_queue),
+                ApiCallbacks {
+                    show_window: Arc::new(move || show_main_window(&h_show)),
+                    open_folder: Arc::new(move |dir| {
+                        let _ = h_folder.opener().open_path(dir, None::<&str>);
+                    }),
+                    on_paired: Arc::new(move || {
+                        let _ = h_paired.emit("extension-paired", true);
+                    }),
+                    on_pick_request: Arc::new(move |evt| {
+                        let _ = h_pick.emit("extension-pick-request", evt);
+                    }),
+                },
+            );
+            api::spawn_api_server(Arc::clone(&api_state));
+            app.manage(api_state);
+
             #[cfg(desktop)]
             {
                 app.handle()
@@ -270,11 +415,26 @@ pub fn run() {
             get_autostart,
             set_autostart,
             open_folder,
+            get_formats,
+            probe_url,
+            enqueue_download,
+            list_queue,
+            cancel_job,
+            stop_all_jobs,
+            retry_job,
+            remove_job,
+            clear_finished_jobs,
+            cleanup_leftover_files,
+            get_api_status,
+            open_extension_pairing,
+            reset_extension_token,
         ])
         .build(tauri::generate_context!())
         .expect("error while building YTGrab application")
-        .run(|_app, event| {
+        .run(move |_app, event| {
             if let tauri::RunEvent::Exit = event {
+                exit_queue.stop_all();
+                engine::cookies::purge_all_cookie_files();
                 if let Some(mgr) = engines::global_manager() {
                     mgr.cancel_all();
                 }

@@ -1,6 +1,10 @@
 # YTGrab 5.0 — Overhaul Plan & Shared Memory
 
-> **How to use this file (Token-Saving Rule)**: Every new chat starts by reading **only this file** (`PLAN.md`) plus the 2–4 files relevant to its phase. Development happens on Git branch **`v5`** (`main` stays untouched with v4 until Chat 6). Legacy Python/bat files are already removed from `v5`; if you need to port a site-specific algorithm (e.g. Bunkr signing, Mega AES-CTR, YouTube post, SimpCity/XenForo selectors), inspect only the specific function from `main` via `git show main:ytgrab.pyw` (never read all 9,520 lines). Update the **Progress Log** at the bottom when finishing a phase.
+> **How to use this file (Token-Saving & Quality Rules)**: Every new chat must follow these rules:
+> 1. **Rename the chat at the start** to match the phase/task being worked on (e.g. `Chat 4 — New UI, UX & Bilingual Copy (IT/EN)`).
+> 2. **Read only this file (`PLAN.md`)** plus the 2–4 files relevant to its phase. Development happens on Git branch **`v5`** (`main` stays untouched with v4 until Chat 6). Legacy Python/bat files are already removed from `v5`; if you need to port a site-specific algorithm (e.g. Bunkr signing, Mega AES-CTR, YouTube post, SimpCity/XenForo selectors), inspect only the specific function from `main` via `git show main:ytgrab.pyw` (never read all 9,520 lines).
+> 3. **Verify end-to-end before saying "done"**: never rely solely on `cargo test` / `pnpm build` — also run real functional checks (e.g. live HTTP/API requests, real download/file-system flow, or launching and inspecting the UI/extension) to confirm everything actually works.
+> 4. **Close every phase cleanly**: update the **Progress Log** below, commit the changes on branch `v5`, and **always give the user the ready-to-paste prompt for the next chat** at the end of the final reply.
 
 ---
 
@@ -72,7 +76,7 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
   - Implement `config.rs`, `stats.rs`, tray/menu bar, single-instance lock, autostart, and `engines.rs` (auto-download/check `yt-dlp`, `gallery-dl`, `ffmpeg`, `aria2c`).
   - Minimal placeholder UI to verify `pnpm build` & `cargo test` pass.
 
-- [ ] **Chat 3 — Core Download Engine & Local Extension API**
+- [x] **Chat 3 — Core Download Engine & Local Extension API** *(Done)*
   - Build `engine/router.rs`, `engine/queue.rs`, `engine/ytdlp.rs`, `engine/gallerydl.rs`, `engine/direct.rs` (fast parallel images/files), and `engine/prober.rs` (picker listing).
   - Port site-specific modules cleanly to Rust: `engine/bunkr.rs`, `engine/mega.rs`, `engine/yt_post.rs`, `engine/sweep.rs`, `engine/bundle.rs`.
   - Build `api.rs` (localhost `127.0.0.1:8787–8791` for the browser extension) + cookie file lifecycle (write temp, delete immediately after job & on startup).
@@ -106,11 +110,11 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
 - **To start Chat 3**:
   > Leggi `PLAN.md` e procedi con la **Chat 3 — Core Download Engine & Local Extension API**. Siamo sul branch `v5`: per consultare singole funzioni legacy (es. Bunkr, Mega, YouTube post) usa `git show main:ytgrab.pyw` solo sulle righe necessarie, mai per intero. Alla fine aggiorna `PLAN.md`.
 - **To start Chat 4**:
-  > Leggi `PLAN.md` e `D:\omniconverter\DESIGN.md`, poi procedi con la **Chat 4 — New UI, UX & Bilingual Copy (IT/EN)**. Alla fine aggiorna `PLAN.md`.
+  > Rinomina questa chat come `Chat 4 — New UI, UX & Bilingual Copy (IT/EN)`, leggi `PLAN.md` e `D:\omniconverter\DESIGN.md`, poi procedi con la **Chat 4 — New UI, UX & Bilingual Copy (IT/EN)**. Alla fine aggiorna `PLAN.md`.
 - **To start Chat 5**:
-  > Leggi `PLAN.md` e i file in `extension/`, poi procedi con la **Chat 5 — Browser Extension Overhaul**. Alla fine aggiorna `PLAN.md`.
+  > Rinomina questa chat come `Chat 5 — Browser Extension Overhaul`, leggi `PLAN.md` e i file in `extension/`, poi procedi con la **Chat 5 — Browser Extension Overhaul**. Alla fine aggiorna `PLAN.md`.
 - **To start Chat 6**:
-  > Leggi `PLAN.md` e procedi con la **Chat 6 — Polish, Cleanup & Docs**. Ecco i bug/note dai miei test: [incolla qui eventuali note].
+  > Rinomina questa chat come `Chat 6 — Polish, Real-Site Testing, Docs & Release Merge`, leggi `PLAN.md` e procedi con la **Chat 6 — Polish, Cleanup & Docs**. Ecco i bug/note dai miei test: [incolla qui eventuali note].
 
 ---
 
@@ -118,4 +122,5 @@ Open a **fresh chat** for each phase below to keep context small and save tokens
 
 - **2026-12-21 (Chat 1)**: Inspected `YTGrab` (v4.0.1, Python monolith) and `D:\omniconverter` (Tauri v2 + Rust + Vanilla TS + Vite + pnpm + GitHub Actions universal build + Liquid Glass / Sculpted Dark `DESIGN.md`). Agreed on 6-phase overhaul plan, bilingual IT/EN copy, first-class image & gallery support, and keeping/improving all existing site modules. Created `PLAN.md`.
 - **2026-12-21 (Chat 2)**: Switched development to dedicated Git branch `v5` (keeping `main` intact with v4) and removed legacy v4 files (`ytgrab.pyw`, `Setup.bat`, `YTGrab.bat`, `Update.bat`, `setup.sh`, `requirements.txt`, `fonts/`) from `v5`. Scaffolded YTGrab 5.0 Tauri v2 project (`package.json`, `vite.config.ts`, `tsconfig.json`, `src-tauri/` with icons generated from `extension/icons/128.png`) and `.github/workflows/release.yml` (Windows NSIS/MSI + macOS Universal DMG + `tauri-plugin-updater`). Implemented legacy-compatible `config.rs` (`%APPDATA%\YTGrab\config.json` / `~/Library/Application Support/YTGrab/config.json`), `stats.rs` (`stats.json` + Gemstones), `engines.rs` (standalone binary manager for `yt-dlp`, `gallery-dl`, `ffmpeg`/`ffprobe`, `aria2c`, `deno` into `app_data_dir/bin/`), and `lib.rs` (system tray/menu bar, close-to-tray, single-instance handoff, autostart, IPC commands) plus placeholder UI (`index.html`, `src/main.ts`, `src/styles.css`). Verified `pnpm build` and `cargo test` (6/6 passing, 0 warnings). Note: before first signed release, generate updater keypair (`pnpm tauri signer generate`) and populate `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` + GitHub repo secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
-  - **Next up**: Chat 3 (Core Download Engine + site modules + local extension API `127.0.0.1:8787–8791`).
+- **2026-12-21 (Chat 3)**: Built the full modular Rust download engine under `src-tauri/src/engine/` (`router.rs`, `queue.rs`, `prober.rs`, `direct.rs`, `ytdlp.rs`, `gallerydl.rs`, `cookies.rs`, `util.rs`) and ported all site-specific modules natively to Rust (`bunkr.rs` with album parsing, API signing & maintenance check; `mega.rs` with folder/file API, AES-ECB/CBC metadata decryption & streaming AES-CTR decryption with block-aligned resume; `yt_post.rs` with `=s0` uncropped originals & `SOCS=CAI`; `sweep.rs` HTML media/Download-button fallback; `bundle.rs` for extension-scanned page lists). Built `src-tauri/src/api.rs` (`axum` server on `127.0.0.1:8787–8791` with 90s pairing window, extension-origin CORS, token auth, `/ping`, `/state`, `/pair`, `/add`, `/cancel`, `/stop`, `/show`, `/folder`) and wired all queue, prober, cleanup, and extension-pairing IPC commands + events (`queue-updated`, `extension-paired`, `extension-pick-request`) in `src-tauri/src/lib.rs`. Temporary cookie files are purged on startup/exit and auto-deleted via RAII immediately after each job; `queue.json` persists jobs without ever writing cookies to disk and recovers interrupted jobs on restart; Instagram jobs are serialized with a dedicated mutex. Added chat-renaming rule to `PLAN.md`. Verified `cargo test --lib` (20/20 passing, including live HTTP end-to-end tests for extension API pairing/auth/queue and multi-file download + subfolder/skip-existing, 0 warnings) and `pnpm build`.
+  - **Next up**: Chat 4 (New UI, UX & Bilingual Copy `it` / `en` based on `D:\omniconverter\DESIGN.md`).
