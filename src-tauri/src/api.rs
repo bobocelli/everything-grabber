@@ -211,7 +211,7 @@ async fn handle_ping(
         json!({
             "app": "ytgrab",
             "version": env!("CARGO_PKG_VERSION"),
-            "ext_version": "",
+            "ext_version": "5.0.0",
             "pairing": state.pairing_left() > 0,
         }),
     )
@@ -235,6 +235,7 @@ async fn handle_state(
             "formats": AVAILABLE_FORMATS,
             "default_format": cfg.format,
             "look": cfg.theme,
+            "language": cfg.language,
             "jobs": jobs,
         }),
     )
