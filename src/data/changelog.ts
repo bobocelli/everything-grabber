@@ -45,6 +45,94 @@ export interface VersionComparison {
  */
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: "5.1.2",
+    date: "2026-12-21",
+    tagline: {
+      it: "Fix download gallery-dl su Windows, stato motori Aggiornato ✓, errori chiari IT/EN e tooltip istantanei.",
+      en: "Fixed gallery-dl Windows downloads, Up to date ✓ engine badges, clear IT/EN errors, and instant custom tooltips.",
+    },
+    highlights: [
+      {
+        category: "engine",
+        title: {
+          it: "Download gallery-dl ripristinato su Windows e macOS",
+          en: "Fixed gallery-dl downloads on Windows & macOS",
+        },
+        detail: {
+          it: "gallery-dl ha spostato gli eseguibili ufficiali su Codeberg: ora OmniGrab scarica automaticamente l'asset corretto da Codeberg con fallback su gdl-org/builds (risolvendo l'errore di download su Windows).",
+          en: "gallery-dl moved official release binaries to Codeberg: OmniGrab now fetches the verified release from Codeberg with automatic fallback to gdl-org/builds on Windows, macOS, and Linux.",
+        },
+      },
+      {
+        category: "ux",
+        title: {
+          it: "Stato motori chiaro (Aggiornato ✓) e versione FFmpeg compatta",
+          en: "Clear Up to date ✓ engine status & compact FFmpeg version",
+        },
+        detail: {
+          it: "Dopo l'aggiornamento ogni motore mostra chiaramente il badge verde Aggiornato ✓ invece del pulsante Aggiorna, e la versione di FFmpeg è ora breve e leggibile.",
+          en: "Once verified or updated, each engine clearly shows a green Up to date ✓ badge instead of keeping the Update button, and FFmpeg version strings are neatly shortened.",
+        },
+      },
+      {
+        category: "ux",
+        title: {
+          it: "Errori chiari in italiano e inglese",
+          en: "Plain-language bilingual error messages",
+        },
+        detail: {
+          it: "Eliminati i codici tecnici grezzi (come curl exit code 22): ogni errore di rete, server, permessi o antivirus viene spiegato in parole semplici con un suggerimento utile.",
+          en: "Replaced raw technical codes (like curl exit code 22) with clear, actionable explanations in Italian and English for network, server, permission, and antivirus issues.",
+        },
+      },
+      {
+        category: "feature",
+        title: {
+          it: "Tooltip istantanei in stile Liquid Glass / Sculpted Dark",
+          en: "Instant Liquid Glass / Sculpted Dark tooltips",
+        },
+        detail: {
+          it: "Passando il mouse o navigando da tastiera su pulsanti, filtri e opzioni di tutta l'interfaccia compaiono tooltip istantanei coerenti con il tema che spiegano subito ogni funzione.",
+          en: "Hovering or keyboard-focusing buttons, filters, and controls across the app now shows crisp, theme-matched instant tooltips explaining every action.",
+        },
+      },
+    ],
+    added: [
+      {
+        it: "Tooltip istantanei personalizzati in stile Liquid Glass / Sculpted Dark su Sidebar, Home, Coda, Selettore file, Statistiche e Impostazioni (IT/EN).",
+        en: "Custom instant Liquid Glass / Sculpted Dark tooltips across Sidebar, Grab, Queue, Picker, Stats, and Settings (IT/EN).",
+      },
+      {
+        it: "Download standalone automatico di gallery-dl anche su macOS tramite gdl-org/builds.",
+        en: "Automatic standalone gallery-dl binary download on macOS via gdl-org/builds.",
+      },
+    ],
+    changed: [
+      {
+        it: "I motori aggiornati mostrano il badge verde «Aggiornato ✓» al posto del tasto Aggiorna fino al prossimo ricontrollo.",
+        en: "Updated engines display a green \"Up to date ✓\" pill instead of the Update button until rechecked.",
+      },
+      {
+        it: "Stringhe di versione compatte per FFmpeg, aria2c e Deno nelle Impostazioni.",
+        en: "Compact version strings for FFmpeg, aria2c, and Deno in Settings.",
+      },
+      {
+        it: "Messaggi di errore bilingui molto più chiari e senza codici grezzi su motori, coda, selettore file e aggiornamenti app.",
+        en: "Much clearer bilingual error messages without raw exit codes across engines, queue, picker, and app updates.",
+      },
+    ],
+    fixed: [
+      {
+        it: "Risolto l'errore di download di gallery-dl su Windows aggiornando la sorgente ufficiale a Codeberg (mikf/gallery-dl) con fallback su GitHub (gdl-org/builds).",
+        en: "Fixed gallery-dl download failure on Windows by switching to Codeberg's official mikf/gallery-dl release API with GitHub gdl-org/builds fallback.",
+      },
+      {
+        it: "«Aggiorna tutti» ora segnala correttamente eventuali motori falliti invece di mostrare «Tutti i motori sono già aggiornati».",
+        en: "\"Update all\" now accurately reports failed engines instead of showing \"All engines are already up to date\".",
+      },
+    ],
+  },
+  {
     version: "5.1.1",
     date: "2026-12-21",
     tagline: {

@@ -15,6 +15,7 @@ export interface SettingsViewState {
   formats: string[];
   engines: EngineStatus[];
   engineProgress: Map<string, EngineInstallProgress>;
+  enginesUpToDate: Set<string>;
   apiStatus: ApiStatus;
   cleaningLeftovers: boolean;
   updaterConfigured: boolean;
@@ -95,15 +96,17 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             ${
               isInstalling
                 ? `<button type="button" class="btn-subtle danger" data-engine-cancel="${escapeHtml(e.id)}">${escapeHtml(t.settings.cancel)}</button>`
-                : e.canAutoInstall
-                  ? `<button type="button" class="btn-subtle ${e.available ? "" : "active"}" data-engine-install="${escapeHtml(e.id)}">
-                       ${icons.download(13)} ${escapeHtml(e.available ? t.settings.update : t.settings.install)}
-                     </button>`
-                  : ""
+                : e.available && state.enginesUpToDate.has(e.id)
+                  ? `<span class="badge done engine-uptodate-pill" data-tip="${escapeHtml(t.tips.settingsEngineUpToDate(e.name))}">${icons.check(12)} ${escapeHtml(t.settings.engineUpToDate)}</span>`
+                  : e.canAutoInstall
+                    ? `<button type="button" class="btn-subtle ${e.available ? "" : "active"}" data-engine-install="${escapeHtml(e.id)}" data-tip="${escapeHtml(e.available ? t.tips.settingsEngineUpdate(e.name) : t.tips.settingsEngineInstall(e.name))}">
+                         ${icons.download(13)} ${escapeHtml(e.available ? t.settings.update : t.settings.install)}
+                       </button>`
+                    : ""
             }
             ${
               !isInstalling && e.canUninstall
-                ? `<button type="button" class="btn-icon danger" data-engine-uninstall="${escapeHtml(e.id)}" aria-label="${escapeHtml(t.settings.remove)}" title="${escapeHtml(t.settings.remove)}">${icons.trash(14)}</button>`
+                ? `<button type="button" class="btn-icon danger" data-engine-uninstall="${escapeHtml(e.id)}" aria-label="${escapeHtml(t.settings.remove)}" data-tip="${escapeHtml(t.tips.settingsEngineRemove(e.name))}">${icons.trash(14)}</button>`
                 : ""
             }
           </div>
@@ -125,8 +128,8 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
           </div>
           <div class="setting-control">
             <input type="text" id="set-download-dir" class="path-input" value="${escapeHtml(state.config.download_dir)}" readonly />
-            <button type="button" class="btn-subtle" id="set-browse-dir">${escapeHtml(t.settings.browse)}</button>
-            <button type="button" class="btn-icon" id="set-open-dir" aria-label="${escapeHtml(t.settings.open)}" title="${escapeHtml(t.settings.open)}">${icons.folder(14)}</button>
+            <button type="button" class="btn-subtle" id="set-browse-dir" data-tip="${escapeHtml(t.tips.settingsBrowseDir)}">${escapeHtml(t.settings.browse)}</button>
+            <button type="button" class="btn-icon" id="set-open-dir" aria-label="${escapeHtml(t.settings.open)}" data-tip="${escapeHtml(t.tips.settingsOpenDir)}">${icons.folder(14)}</button>
           </div>
         </div>
 
@@ -253,7 +256,7 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             <span class="setting-hint">${escapeHtml(t.settings.cleanOnStopHint)}</span>
           </div>
           <div class="setting-control">
-            <button type="button" class="btn-subtle" id="set-cleanup-now" ${state.cleaningLeftovers ? "disabled" : ""}>
+            <button type="button" class="btn-subtle" id="set-cleanup-now" data-tip="${escapeHtml(t.tips.settingsCleanupNow)}" ${state.cleaningLeftovers ? "disabled" : ""}>
               ${icons.trash(13)} ${escapeHtml(t.settings.cleanupNow)}
             </button>
             <label class="switch">
@@ -297,8 +300,8 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
           <p class="setting-hint" style="margin:3px 0 0;">${escapeHtml(t.settings.enginesHint)}</p>
         </div>
         <div style="display:flex;gap:6px;">
-          <button type="button" class="btn-subtle" id="set-update-all-engines">${icons.download(13)} ${escapeHtml(t.settings.updateAllEngines)}</button>
-          <button type="button" class="btn-subtle" id="set-refresh-engines">${icons.retry(13)} ${escapeHtml(t.settings.refreshEngines)}</button>
+          <button type="button" class="btn-subtle" id="set-update-all-engines" data-tip="${escapeHtml(t.tips.settingsUpdateAllEngines)}">${icons.download(13)} ${escapeHtml(t.settings.updateAllEngines)}</button>
+          <button type="button" class="btn-subtle" id="set-refresh-engines" data-tip="${escapeHtml(t.tips.settingsRefreshEngines)}">${icons.retry(13)} ${escapeHtml(t.settings.refreshEngines)}</button>
         </div>
       </div>
       <div class="card settings-card">
@@ -333,10 +336,10 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             <span class="setting-hint">${escapeHtml(t.settings.extensionHint)}</span>
           </div>
           <div class="setting-control">
-            <button type="button" class="btn-subtle ${pairingActive ? "active" : ""}" id="set-pair-ext">
+            <button type="button" class="btn-subtle ${pairingActive ? "active" : ""}" id="set-pair-ext" data-tip="${escapeHtml(t.tips.settingsPairExt)}">
               ${icons.plug(13)} ${escapeHtml(pairingActive ? t.settings.pairingCountdown(state.apiStatus.pairingLeft) : t.settings.startPairing)}
             </button>
-            <button type="button" class="btn-subtle danger" id="set-reset-token">
+            <button type="button" class="btn-subtle danger" id="set-reset-token" data-tip="${escapeHtml(t.tips.settingsResetToken)}">
               ${escapeHtml(t.settings.resetToken)}
             </button>
           </div>
@@ -385,7 +388,7 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             )}</span>
           </div>
           <div class="setting-control">
-            <button type="button" class="btn-subtle" id="set-open-changelog">
+            <button type="button" class="btn-subtle" id="set-open-changelog" data-tip="${escapeHtml(t.tips.settingsOpenChangelog)}">
               ${icons.clock(13)} ${escapeHtml(t.settings.viewChangelog)}
             </button>
             ${
@@ -393,7 +396,7 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
                 ? `<button type="button" class="btn-fluent-primary" id="set-install-app-update" ${state.installingUpdate ? "disabled" : ""}>
                      ${icons.download(14)} ${escapeHtml(state.installingUpdate ? t.settings.installingAppUpdate : t.settings.installAppUpdate(state.availableUpdateVersion))}
                    </button>`
-                : `<button type="button" class="btn-subtle" id="set-check-app-update" ${!state.updaterConfigured || state.checkingUpdate ? "disabled" : ""}>
+                : `<button type="button" class="btn-subtle" id="set-check-app-update" data-tip="${escapeHtml(t.tips.settingsCheckAppUpdate)}" ${!state.updaterConfigured || state.checkingUpdate ? "disabled" : ""}>
                      ${icons.retry(13)} ${escapeHtml(state.checkingUpdate ? t.settings.checkingAppUpdate : t.settings.checkAppUpdate)}
                    </button>`
             }
@@ -406,7 +409,7 @@ export function renderSettingsView(state: SettingsViewState, t: Messages): strin
             <span class="setting-hint mono" style="font-size:11px;">${escapeHtml(state.info.appDataDir)} · v${escapeHtml(state.info.version)} (${escapeHtml(state.info.os)}/${escapeHtml(state.info.arch)})</span>
           </div>
           <div class="setting-control">
-            <button type="button" class="btn-subtle" id="set-open-appdata">${icons.folder(13)} ${escapeHtml(t.settings.openAppData)}</button>
+            <button type="button" class="btn-subtle" id="set-open-appdata" data-tip="${escapeHtml(t.tips.settingsOpenAppData)}">${icons.folder(13)} ${escapeHtml(t.settings.openAppData)}</button>
           </div>
         </div>
       </div>

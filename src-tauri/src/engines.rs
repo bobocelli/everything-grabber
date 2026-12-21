@@ -292,7 +292,7 @@ impl EngineManager {
                                     if let Some(cached) = self.cached_version(spec.id, &res.path) {
                                         cached
                                     } else {
-                                        let probed = probe_version(&res.path, spec.version_args);
+                                        let probed = probe_version(spec.id, &res.path, spec.version_args);
                                         self.store_cached_version(
                                             spec.id,
                                             res.path.clone(),
@@ -301,7 +301,7 @@ impl EngineManager {
                                         probed
                                     }
                                 } else {
-                                    let probed = probe_version(&res.path, spec.version_args);
+                                    let probed = probe_version(spec.id, &res.path, spec.version_args);
                                     self.store_cached_version(
                                         spec.id,
                                         res.path.clone(),
@@ -356,7 +356,7 @@ impl EngineManager {
             if !p.is_file() {
                 return Err(format!("Executable not found: {trimmed}"));
             }
-            if probe_version(p, spec.version_args).is_none() {
+            if probe_version(spec.id, p, spec.version_args).is_none() {
                 return Err(format!(
                     "File exists but failed version check for {}: {trimmed}",
                     spec.name
@@ -484,7 +484,7 @@ impl EngineManager {
                 .cached_version(id, &resolved.path)
                 .flatten()
                 .or_else(|| {
-                    let v = probe_version(&resolved.path, spec.version_args);
+                    let v = probe_version(spec.id, &resolved.path, spec.version_args);
                     self.store_cached_version(id, resolved.path.clone(), v.clone());
                     v
                 });
@@ -699,7 +699,7 @@ fn supports_auto_install(spec: &EngineSpec) -> bool {
     if cfg!(target_os = "windows") {
         matches!(spec.id, "yt-dlp" | "gallery-dl" | "ffmpeg" | "aria2c" | "deno")
     } else if cfg!(target_os = "macos") {
-        matches!(spec.id, "yt-dlp" | "ffmpeg" | "deno")
+        matches!(spec.id, "yt-dlp" | "gallery-dl" | "ffmpeg" | "deno")
             || (spec.brew_pkg.is_some() && find_brew().is_some())
     } else {
         matches!(spec.id, "yt-dlp" | "gallery-dl" | "deno")
@@ -723,17 +723,34 @@ fn portable_download_plan(id: &str) -> Result<Option<DownloadPlan>, String> {
             target_name: "yt-dlp".to_string(),
         })),
 
-        // gallery-dl
-        ("gallery-dl", "windows", _) => Ok(Some(DownloadPlan::DirectBinary {
-            url: "https://github.com/mikf/gallery-dl/releases/latest/download/gallery-dl.exe"
-                .to_string(),
-            target_name: "gallery-dl.exe".to_string(),
-        })),
-        ("gallery-dl", "linux", _) => Ok(Some(DownloadPlan::DirectBinary {
-            url: "https://github.com/mikf/gallery-dl/releases/latest/download/gallery-dl.bin"
+        // gallery-dl (mikf moved release binaries to Codeberg; gdl-org/builds hosts GitHub builds)
+        ("gallery-dl", "windows", _) => {
+            let url = resolve_codeberg_asset_url("mikf/gallery-dl", "gallery-dl.exe")
+                .unwrap_or_else(|_| {
+                    "https://github.com/gdl-org/builds/releases/latest/download/gallery-dl_windows.exe"
+                        .to_string()
+                });
+            Ok(Some(DownloadPlan::DirectBinary {
+                url,
+                target_name: "gallery-dl.exe".to_string(),
+            }))
+        }
+        ("gallery-dl", "macos", _) => Ok(Some(DownloadPlan::DirectBinary {
+            url: "https://github.com/gdl-org/builds/releases/latest/download/gallery-dl_macos"
                 .to_string(),
             target_name: "gallery-dl".to_string(),
         })),
+        ("gallery-dl", "linux", _) => {
+            let url = resolve_codeberg_asset_url("mikf/gallery-dl", "gallery-dl.bin")
+                .unwrap_or_else(|_| {
+                    "https://github.com/gdl-org/builds/releases/latest/download/gallery-dl_linux"
+                        .to_string()
+                });
+            Ok(Some(DownloadPlan::DirectBinary {
+                url,
+                target_name: "gallery-dl".to_string(),
+            }))
+        }
 
         // ffmpeg + ffprobe
         ("ffmpeg", "windows", _) => Ok(Some(DownloadPlan::ZipBinaries {
@@ -780,6 +797,56 @@ fn portable_download_plan(id: &str) -> Result<Option<DownloadPlan>, String> {
 
         _ => Ok(None),
     }
+}
+
+fn resolve_codeberg_asset_url(repo: &str, exact_name: &str) -> Result<String, String> {
+    let curl = find_curl().ok_or_else(|| "curl not found on system.".to_string())?;
+    let api_url = format!("https://codeberg.org/api/v1/repos/{repo}/releases/latest");
+    let mut cmd = Command::new(curl);
+    cmd.args([
+        "-fsSL",
+        "--max-time",
+        "12",
+        "-H",
+        "Accept: application/json",
+        "-H",
+        "User-Agent: OmniGrab/5.1",
+        &api_url,
+    ]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed to query Codeberg releases for {repo}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "Codeberg API returned status {} for {repo}",
+            out.status
+        ));
+    }
+
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .map_err(|e| format!("Invalid Codeberg API response: {e}"))?;
+    let assets = json
+        .get("assets")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| format!("No release assets found for {repo}"))?;
+
+    for asset in assets {
+        let name = asset.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let dl = asset
+            .get("browser_download_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if name.eq_ignore_ascii_case(exact_name) && !dl.is_empty() {
+            return Ok(dl.to_string());
+        }
+    }
+
+    Err(format!(
+        "No matching release asset ({exact_name}) found for {repo}"
+    ))
 }
 
 fn resolve_github_asset_url(repo: &str, contains: &str, suffix: &str) -> Result<String, String> {
@@ -915,9 +982,38 @@ where
     }
     if !status.success() {
         let _ = fs::remove_file(dest);
-        return Err(format!("Download failed (curl exit status: {status})."));
+        return Err(describe_curl_failure(status.code(), engine_id));
     }
     Ok(())
+}
+
+fn describe_curl_failure(code: Option<i32>, engine_id: &str) -> String {
+    match code {
+        Some(6) => format!(
+            "Could not reach the download server for {engine_id} (DNS lookup failed). Check your internet connection."
+        ),
+        Some(7) => format!(
+            "Could not connect to the download server for {engine_id}. Check your internet connection or firewall."
+        ),
+        Some(18) | Some(56) => format!(
+            "Download of {engine_id} was interrupted before finishing. Please try again."
+        ),
+        Some(22) => format!(
+            "The download file for {engine_id} is currently unavailable on the server (HTTP error). Try again later."
+        ),
+        Some(23) => format!(
+            "Could not write {engine_id} to disk. Check free disk space and make sure your antivirus is not blocking it."
+        ),
+        Some(28) => format!(
+            "Connection timed out while downloading {engine_id}. Check your internet connection and retry."
+        ),
+        Some(35) | Some(51) | Some(60) => format!(
+            "Secure connection (TLS/SSL) failed while downloading {engine_id}. Check your system clock or proxy."
+        ),
+        _ => format!(
+            "Failed to download {engine_id}. Check your internet connection and try again."
+        ),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -1049,7 +1145,7 @@ fn set_executable_permissions(_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn probe_version(path: &Path, args: &[&str]) -> Option<String> {
+fn probe_version(engine_id: &str, path: &Path, args: &[&str]) -> Option<String> {
     let mut cmd = Command::new(path);
     cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(target_os = "windows")]
@@ -1067,7 +1163,85 @@ fn probe_version(path: &Path, args: &[&str]) -> Option<String> {
     text.lines()
         .map(str::trim)
         .find(|l| !l.is_empty())
-        .map(|l| l.chars().take(80).collect())
+        .map(|l| format_engine_version(engine_id, l))
+}
+
+/// Shortens verbose CLI `--version` banners into compact, readable version strings.
+pub fn format_engine_version(engine_id: &str, raw_line: &str) -> String {
+    let trimmed = raw_line.trim();
+    match engine_id {
+        "ffmpeg" => {
+            // e.g. "ffmpeg version 7.1.1-essentials_build-www.gyan.dev Copyright (c) ..."
+            // or   "ffmpeg version N-118214-g2b7e8a9c12-20261220 Copyright (c) ..."
+            // or   "ffmpeg version n7.1-12-gabc123 Copyright (c) ..."
+            let rest = trimmed
+                .strip_prefix("ffmpeg version ")
+                .or_else(|| trimmed.strip_prefix("FFmpeg version "))
+                .unwrap_or(trimmed);
+            let token = rest.split_whitespace().next().unwrap_or(rest);
+
+            // Standard semver like "7.1.1" or "7.1.1-essentials_build..."
+            if token.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                let ver: String = token
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || *c == '.')
+                    .collect();
+                if !ver.is_empty() {
+                    return ver;
+                }
+            }
+            // Tagged release like "n7.1.1-12-g..."
+            if let Some(after_n) = token.strip_prefix('n') {
+                if after_n.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                    let ver: String = after_n
+                        .chars()
+                        .take_while(|c| c.is_ascii_digit() || *c == '.')
+                        .collect();
+                    if !ver.is_empty() {
+                        return ver;
+                    }
+                }
+            }
+            // BtbN master build like "N-118214-g2b7e8a9c12-20261220"
+            if token.starts_with("N-") {
+                let parts: Vec<&str> = token.split('-').collect();
+                let build_num = parts.get(1).copied().unwrap_or("");
+                let date_part = parts
+                    .last()
+                    .copied()
+                    .filter(|s| s.len() == 8 && s.chars().all(|c| c.is_ascii_digit()));
+                if let Some(d) = date_part {
+                    return format!("{}-{}-{}", &d[0..4], &d[4..6], &d[6..8]);
+                }
+                if !build_num.is_empty() {
+                    return format!("N-{build_num}");
+                }
+            }
+            token.chars().take(24).collect()
+        }
+        "aria2c" => {
+            // e.g. "aria2 version 1.37.0"
+            trimmed
+                .split_whitespace()
+                .last()
+                .unwrap_or(trimmed)
+                .chars()
+                .take(24)
+                .collect()
+        }
+        "deno" => {
+            // e.g. "deno 2.1.4 (stable, release, x86_64-pc-windows-msvc)"
+            let mut parts = trimmed.split_whitespace();
+            let first = parts.next().unwrap_or("");
+            if first.eq_ignore_ascii_case("deno") {
+                if let Some(ver) = parts.next() {
+                    return ver.chars().take(24).collect();
+                }
+            }
+            trimmed.chars().take(24).collect()
+        }
+        _ => trimmed.chars().take(32).collect(),
+    }
 }
 
 fn resolve_system_binary(base: &str) -> Option<PathBuf> {
@@ -1196,6 +1370,7 @@ fn normalize_version_token(raw: &str) -> String {
         .strip_prefix("release-")
         .or_else(|| s.strip_prefix('v'))
         .unwrap_or(&s);
+    let s = s.strip_suffix("-dev").unwrap_or(s);
     s.trim().to_string()
 }
 
@@ -1306,6 +1481,38 @@ mod tests {
         assert!(versions_match("1.29.2", "v1.29.2"));
         assert!(versions_match("deno 2.1.4 (release, x86_64)", "v2.1.4"));
         assert!(versions_match("aria2 version 1.37.0", "release-1.37.0"));
+        assert!(versions_match("1.32.22-dev", "v1.32.22"));
         assert!(!versions_match("2025.11.01", "2026.12.14"));
+    }
+
+    #[test]
+    fn formats_engine_versions_concisely() {
+        assert_eq!(
+            format_engine_version(
+                "ffmpeg",
+                "ffmpeg version 7.1.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers"
+            ),
+            "7.1.1"
+        );
+        assert_eq!(
+            format_engine_version(
+                "ffmpeg",
+                "ffmpeg version N-118214-g2b7e8a9c12-20261220 Copyright (c) 2000-2026 the FFmpeg developers"
+            ),
+            "2026-12-20"
+        );
+        assert_eq!(
+            format_engine_version(
+                "ffmpeg",
+                "ffmpeg version n7.1-12-gabc123 Copyright (c) 2000-2024"
+            ),
+            "7.1"
+        );
+        assert_eq!(format_engine_version("aria2c", "aria2 version 1.37.0"), "1.37.0");
+        assert_eq!(
+            format_engine_version("deno", "deno 2.1.4 (stable, release, x86_64-pc-windows-msvc)"),
+            "2.1.4"
+        );
+        assert_eq!(format_engine_version("yt-dlp", "2026.12.14"), "2026.12.14");
     }
 }

@@ -121,9 +121,9 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
              <code title="${escapeHtml(state.clipboardSuggestion)}">${escapeHtml(state.clipboardSuggestion)}</code>
            </div>
            <div style="display:flex;gap:6px;flex-shrink:0;">
-             <button type="button" class="btn-subtle active" id="btn-grab-clipboard">${icons.download(13)} ${escapeHtml(t.home.clipboardGrab)}</button>
-             <button type="button" class="btn-subtle" id="btn-use-clipboard">${escapeHtml(t.home.clipboardUse)}</button>
-             <button type="button" class="btn-icon" id="btn-dismiss-clipboard" aria-label="${escapeHtml(t.home.clipboardDismiss)}">${icons.x(14)}</button>
+             <button type="button" class="btn-subtle active" id="btn-grab-clipboard" data-tip="${escapeHtml(t.tips.clipboardGrab)}">${icons.download(13)} ${escapeHtml(t.home.clipboardGrab)}</button>
+             <button type="button" class="btn-subtle" id="btn-use-clipboard" data-tip="${escapeHtml(t.tips.clipboardUse)}">${escapeHtml(t.home.clipboardUse)}</button>
+             <button type="button" class="btn-icon" id="btn-dismiss-clipboard" aria-label="${escapeHtml(t.home.clipboardDismiss)}" data-tip="${escapeHtml(t.tips.clipboardDismiss)}">${icons.x(14)}</button>
            </div>
          </div>`
       : "";
@@ -153,8 +153,8 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
         <div class="url-input-header">
           <label for="url-input" class="eyebrow">${escapeHtml(t.home.urlLabel)}</label>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="btn-subtle" id="btn-paste-url">${icons.clipboard(13)} ${escapeHtml(t.home.pasteBtn)}</button>
-            <button type="button" class="btn-subtle" id="btn-clear-url" ${state.urlText.trim() ? "" : 'style="display:none;"'}>${icons.x(13)} ${escapeHtml(t.home.clearBtn)}</button>
+            <button type="button" class="btn-subtle" id="btn-paste-url" data-tip="${escapeHtml(t.tips.pasteUrl)}">${icons.clipboard(13)} ${escapeHtml(t.home.pasteBtn)}</button>
+            <button type="button" class="btn-subtle" id="btn-clear-url" data-tip="${escapeHtml(t.tips.clearUrl)}" ${state.urlText.trim() ? "" : 'style="display:none;"'}>${icons.x(13)} ${escapeHtml(t.home.clearBtn)}</button>
           </div>
         </div>
         <textarea
@@ -171,13 +171,13 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
 
       <div class="grab-controls-row">
         <div class="segmented" role="group" aria-label="${escapeHtml(t.home.presetLabel)}">
-          <button type="button" class="segmented-btn ${currentMode === "video" ? "active" : ""}" data-mode="video">
+          <button type="button" class="segmented-btn ${currentMode === "video" ? "active" : ""}" data-mode="video" data-tip="${escapeHtml(t.tips.modeVideo)}">
             ${icons.video(14)} ${escapeHtml(t.home.modeVideo)}
           </button>
-          <button type="button" class="segmented-btn ${currentMode === "audio" ? "active" : ""}" data-mode="audio">
+          <button type="button" class="segmented-btn ${currentMode === "audio" ? "active" : ""}" data-mode="audio" data-tip="${escapeHtml(t.tips.modeAudio)}">
             ${icons.audio(14)} ${escapeHtml(t.home.modeAudio)}
           </button>
-          <button type="button" class="segmented-btn ${currentMode === "images" ? "active" : ""}" data-mode="images">
+          <button type="button" class="segmented-btn ${currentMode === "images" ? "active" : ""}" data-mode="images" data-tip="${escapeHtml(t.tips.modeImages)}">
             ${icons.image(14)} ${escapeHtml(t.home.modeImages)}
           </button>
         </div>
@@ -185,18 +185,18 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
         ${
           showFormatSelect
             ? `<label class="sr-only" for="home-format-select">${escapeHtml(t.home.presetLabel)}</label>
-               <select id="home-format-select" class="select-input">
+               <select id="home-format-select" class="select-input" data-tip="${escapeHtml(t.tips.formatSelect)}">
                  ${formatOptions}
                </select>`
             : ""
         }
 
-        <label class="toggle-chip" title="${escapeHtml(t.home.playlistHint)}">
+        <label class="toggle-chip" data-tip="${escapeHtml(t.tips.playlistToggle)}">
           <input type="checkbox" id="home-playlist-toggle" ${state.config.playlist ? "checked" : ""} />
           <span>${escapeHtml(t.home.playlistToggle)}</span>
         </label>
 
-        <label class="toggle-chip" title="${escapeHtml(t.home.pickHint)}">
+        <label class="toggle-chip" data-tip="${escapeHtml(t.tips.pickToggle)}">
           <input type="checkbox" id="home-pick-toggle" ${state.config.pick_files ? "checked" : ""} />
           <span>${escapeHtml(t.home.pickToggle)}</span>
         </label>
@@ -206,15 +206,15 @@ export function renderHomeView(state: HomeViewState, t: Messages): string {
         <div class="dest-pill">
           ${icons.folder(15)}
           <span>${escapeHtml(t.home.saveTo)}:</span>
-          <span class="dest-path" title="${escapeHtml(state.config.download_dir)}">${escapeHtml(state.config.download_dir)}</span>
-          <button type="button" class="btn-subtle" id="btn-change-dir" style="height:26px;padding:0 9px;font-size:11.5px;">${escapeHtml(t.home.changeFolder)}</button>
+          <span class="dest-path" data-tip="${escapeHtml(state.config.download_dir)}">${escapeHtml(state.config.download_dir)}</span>
+          <button type="button" class="btn-subtle" id="btn-change-dir" data-tip="${escapeHtml(t.tips.changeFolder)}" style="height:26px;padding:0 9px;font-size:11.5px;">${escapeHtml(t.home.changeFolder)}</button>
         </div>
 
         <div class="grab-cta-group">
-          <button type="button" class="btn-fluent-secondary" id="btn-pick-files" ${canPick ? "" : "disabled"}>
+          <button type="button" class="btn-fluent-secondary" id="btn-pick-files" data-tip="${escapeHtml(t.tips.pickFilesBtn)}" ${canPick ? "" : "disabled"}>
             ${icons.grid(15)} ${escapeHtml(t.home.pickFilesBtn)}
           </button>
-          <button type="button" class="btn-fluent-primary" id="btn-grab-now" ${urls.length > 0 ? "" : "disabled"}>
+          <button type="button" class="btn-fluent-primary" id="btn-grab-now" data-tip="${escapeHtml(t.tips.grabNowBtn)}" ${urls.length > 0 ? "" : "disabled"}>
             ${icons.download(15)} <span id="btn-grab-label">${escapeHtml(grabLabel)}</span>
           </button>
         </div>

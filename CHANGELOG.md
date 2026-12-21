@@ -2,6 +2,19 @@
 
 All notable changes to OmniGrab (formerly YTGrab) are documented in this file.
 
+## [5.1.2] — 2026-12-21
+
+### Added
+- **Custom instant tooltips (Liquid Glass / Sculpted Dark)**: hovering or focusing controls across Sidebar, Grab, Queue, Picker, Stats, and Settings now displays crisp, instant, theme-matched tooltips with directional arrows, viewport auto-flip, keyboard `Escape` dismissal, and full IT/EN copy.
+
+### Changed
+- **Clearer engine status in Settings**: updating an engine now checks if a newer version exists first and replaces the *Update* button with a green **Up to date ✓** (*Aggiornato ✓*) badge once confirmed. Shortened verbose FFmpeg, aria2c, and Deno version strings (e.g. `7.1.1` or `2026-12-20`) so engine rows stay clean and scannable.
+- **Plain-language bilingual error messages (`IT`/`EN`)**: replaced raw technical errors (such as `curl exit status: exit code 22` or `os error 32`) across engine downloads, queue jobs, Picker, and app updates with clear, actionable explanations in Italian and English.
+
+### Fixed
+- **Fixed `gallery-dl` installation & updates on Windows (and added standalone macOS binary)**: switched from the deprecated GitHub `mikf/gallery-dl` binary URL (which returned HTTP 404 after `gallery-dl` moved release assets to Codeberg) to Codeberg's official `mikf/gallery-dl` release API with automatic fallback to `gdl-org/builds` (`gallery-dl_windows.exe`, `gallery-dl_macos`, `gallery-dl_linux`).
+- **Fixed "Update all" engine feedback**: no longer reports "All engines are already up to date" when one of the engines failed to update.
+
 ## [5.1.1] — 2026-12-21
 
 ### Added

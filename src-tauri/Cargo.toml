@@ -1,6 +1,6 @@
 [package]
 name = "omnigrab"
-version = "5.1.1"
+version = "5.1.2"
 description = "OmniGrab — Fast video, audio, image, gallery and file downloader"
 authors = ["bobocelli"]
 edition = "2024"

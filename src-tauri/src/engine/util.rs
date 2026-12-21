@@ -441,12 +441,95 @@ pub fn humanize_error(raw: &str, lang: &str) -> String {
         .to_string();
     }
 
+    if low.contains("exit code: 22") || low.contains("exit status: 22") || low.contains("unavailable on the server (http error)") {
+        return if is_it {
+            "Il file richiesto non è al momento disponibile sul server remoto. Riprova tra qualche minuto."
+        } else {
+            "The requested file is currently unavailable on the remote server. Please try again shortly."
+        }
+        .to_string();
+    }
+
+    if low.contains("exit code: 23")
+        || low.contains("access is denied")
+        || low.contains("permission denied")
+        || low.contains("os error 5")
+        || low.contains("os error 32")
+        || low.contains("being used by another process")
+    {
+        return if is_it {
+            "Impossibile salvare il file: controlla i permessi della cartella, chiudi eventuali programmi che lo usano o verifica che l'antivirus non lo stia bloccando."
+        } else {
+            "Could not write the file: check folder permissions, close any program using it, or verify your antivirus is not blocking it."
+        }
+        .to_string();
+    }
+
+    if low.contains("certificate")
+        || low.contains("schannel")
+        || low.contains("ssl")
+        || low.contains("tls")
+        || low.contains("exit code: 35")
+        || low.contains("exit code: 60")
+    {
+        return if is_it {
+            "Connessione sicura (HTTPS/SSL) non riuscita: controlla data/ora di sistema, proxy o antivirus."
+        } else {
+            "Secure connection (HTTPS/SSL) failed: check your system clock, proxy, or antivirus."
+        }
+        .to_string();
+    }
+
+    if low.contains("geo-restricted")
+        || low.contains("not available in your country")
+        || low.contains("uploader has not made this video available")
+    {
+        return if is_it {
+            "Questo contenuto non è disponibile nel tuo Paese."
+        } else {
+            "This content is not available in your country."
+        }
+        .to_string();
+    }
+
+    if low.contains("drm") || low.contains("widevine") || low.contains("fairplay") {
+        return if is_it {
+            "Questo contenuto è protetto da DRM e non può essere scaricato."
+        } else {
+            "This content is DRM-protected and cannot be downloaded."
+        }
+        .to_string();
+    }
+
+    if low.contains("unsupported url") || low.contains("no video formats found") {
+        return if is_it {
+            "Link non supportato o nessun media scaricabile trovato su questa pagina."
+        } else {
+            "Unsupported link or no downloadable media found on this page."
+        }
+        .to_string();
+    }
+
+    if low.contains("invalid zip archive") || low.contains("failed extracting") {
+        return if is_it {
+            "L'archivio scaricato sembra danneggiato o incompleto — riprova il download."
+        } else {
+            "The downloaded archive appears corrupted or incomplete — please retry."
+        }
+        .to_string();
+    }
+
     if low.contains("dns")
         || low.contains("timed out")
         || low.contains("timeout")
         || low.contains("connection refused")
         || low.contains("connection reset")
         || low.contains("failed to connect")
+        || low.contains("exit code: 6")
+        || low.contains("exit code: 7")
+        || low.contains("exit code: 28")
+        || low.contains("exit code: 18")
+        || low.contains("exit code: 56")
     {
         return if is_it {
             "Errore di rete o connessione scaduta — controlla internet e riprova."
@@ -561,6 +644,12 @@ mod tests {
         assert!(it_mega.contains("Limite gratuito di Mega"));
         let en_cf = humanize_error("Cloudflare Turnstile challenge", "en");
         assert!(en_cf.contains("Save with Chrome"));
+
+        let it_curl22 = humanize_error("Download failed (curl exit status: exit code: 22).", "it");
+        assert!(it_curl22.contains("server remoto"));
+        assert!(!it_curl22.contains("curl"));
+        let en_perm = humanize_error("Access is denied. (os error 5)", "en");
+        assert!(en_perm.contains("antivirus"));
     }
 
     #[test]

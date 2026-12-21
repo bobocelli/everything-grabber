@@ -276,7 +276,7 @@ export const api = {
   async getAppInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
-        version: "5.1.1",
+        version: "5.1.2",
         os: "windows",
         arch: "x86_64",
         appDataDir: "C:\\Users\\Demo\\AppData\\Roaming\\YTGrab",

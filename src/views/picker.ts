@@ -99,7 +99,7 @@ export function renderPickerDialogContent(
         <h1 id="picker-dialog-title" class="picker-title">${escapeHtml(title)}</h1>
         <p class="picker-sub" title="${escapeHtml(state.url)}">${escapeHtml(sub)}</p>
       </div>
-      <button type="button" class="btn-icon" id="picker-close-btn" aria-label="${escapeHtml(t.picker.close)}">
+      <button type="button" class="btn-icon" id="picker-close-btn" aria-label="${escapeHtml(t.picker.close)}" data-tip="${escapeHtml(t.picker.close)}">
         ${icons.x(16)}
       </button>
     </div>
@@ -250,10 +250,10 @@ export function renderPickerDialogContent(
           ${pill("other", t.picker.filterOther, counts.other)}
         </div>
         <div class="segmented" role="group" aria-label="View mode">
-          <button type="button" class="segmented-btn ${state.viewMode === "grid" ? "active" : ""}" data-picker-view="grid" aria-label="${escapeHtml(t.picker.viewGrid)}" title="${escapeHtml(t.picker.viewGrid)}">
+          <button type="button" class="segmented-btn ${state.viewMode === "grid" ? "active" : ""}" data-picker-view="grid" aria-label="${escapeHtml(t.picker.viewGrid)}" data-tip="${escapeHtml(t.tips.pickerGrid)}">
             ${icons.grid(14)}
           </button>
-          <button type="button" class="segmented-btn ${state.viewMode === "list" ? "active" : ""}" data-picker-view="list" aria-label="${escapeHtml(t.picker.viewList)}" title="${escapeHtml(t.picker.viewList)}">
+          <button type="button" class="segmented-btn ${state.viewMode === "list" ? "active" : ""}" data-picker-view="list" aria-label="${escapeHtml(t.picker.viewList)}" data-tip="${escapeHtml(t.tips.pickerList)}">
             ${icons.list(14)}
           </button>
         </div>
@@ -272,15 +272,15 @@ export function renderPickerDialogContent(
           />
         </div>
 
-        <select id="picker-sort-select" class="select-input" style="height:32px;font-size:12px;" aria-label="Sort">
+        <select id="picker-sort-select" class="select-input" style="height:32px;font-size:12px;" aria-label="Sort" data-tip="${escapeHtml(t.tips.pickerSort)}">
           <option value="original" ${state.sort === "original" ? "selected" : ""}>${escapeHtml(t.picker.sortOriginal)}</option>
           <option value="size" ${state.sort === "size" ? "selected" : ""}>${escapeHtml(t.picker.sortSize)}</option>
           <option value="duration" ${state.sort === "duration" ? "selected" : ""}>${escapeHtml(t.picker.sortDuration)}</option>
           <option value="name" ${state.sort === "name" ? "selected" : ""}>${escapeHtml(t.picker.sortName)}</option>
         </select>
 
-        <button type="button" class="btn-subtle" id="picker-select-visible" style="height:32px;">${escapeHtml(t.picker.selectVisible)}</button>
-        <button type="button" class="btn-subtle" id="picker-select-none" style="height:32px;">${escapeHtml(t.picker.selectNone)}</button>
+        <button type="button" class="btn-subtle" id="picker-select-visible" data-tip="${escapeHtml(t.tips.pickerSelectVisible)}" style="height:32px;">${escapeHtml(t.picker.selectVisible)}</button>
+        <button type="button" class="btn-subtle" id="picker-select-none" data-tip="${escapeHtml(t.tips.pickerSelectNone)}" style="height:32px;">${escapeHtml(t.picker.selectNone)}</button>
       </div>
     </div>
 

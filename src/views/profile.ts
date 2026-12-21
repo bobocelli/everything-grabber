@@ -96,7 +96,7 @@ export function renderProfileView(
             ${segs
               .map(
                 (s) =>
-                  `<div class="breakdown-seg ${s.key}" style="width:${((s.count / totalFiles) * 100).toFixed(2)}%" title="${escapeHtml(s.label)}: ${s.count}"></div>`,
+                  `<div class="breakdown-seg ${s.key}" style="width:${((s.count / totalFiles) * 100).toFixed(2)}%" data-tip="${escapeHtml(s.label)}: ${s.count}"></div>`,
               )
               .join("")}
           </div>
@@ -128,7 +128,7 @@ export function renderProfileView(
               const pct = day.files > 0 ? Math.max(8, Math.round((day.files / maxWeek) * 100)) : 4;
               const lbl = formatWeekdayShort(day.date, day.label, t.lang);
               return `
-                <div class="week-col" title="${escapeHtml(day.date)}: ${day.files}">
+                <div class="week-col" data-tip="${escapeHtml(day.date)}: ${day.files}">
                   <span class="week-val tabular">${day.files}</span>
                   <div class="week-bar-wrap">
                     <div class="week-bar" style="height:${pct}%;opacity:${day.files > 0 ? 1 : 0.22};"></div>

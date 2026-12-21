@@ -2436,6 +2436,95 @@ dialog.changelog-dialog {
 }
 
 /* ==========================================================================
+   Engine Up-to-Date Pill & Custom Instant Tooltips (Liquid Glass / Sculpted Dark)
+   ========================================================================== */
+
+.engine-uptodate-pill {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  border-radius: 999px;
+  cursor: default;
+}
+
+.omni-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 9999;
+  max-width: 268px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.42;
+  color: var(--text-primary);
+  background: var(--surface-popover);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-popover);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  overflow: visible;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(3px) scale(0.98);
+  transition:
+    opacity 115ms var(--ease),
+    transform 115ms var(--ease);
+}
+
+.omni-tooltip:not(.visible) {
+  pointer-events: none;
+}
+
+.omni-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.omni-tooltip::before {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--surface-popover);
+  border: 1px solid var(--border-default);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.omni-tooltip[data-pos="top"]::before {
+  bottom: -5px;
+  left: calc(var(--tip-arrow-x, 50%) - 4px);
+  border-top: none;
+  border-left: none;
+}
+
+.omni-tooltip[data-pos="bottom"]::before {
+  top: -5px;
+  left: calc(var(--tip-arrow-x, 50%) - 4px);
+  border-bottom: none;
+  border-right: none;
+}
+
+.omni-tooltip[data-pos="right"]::before {
+  left: -5px;
+  top: calc(var(--tip-arrow-y, 50%) - 4px);
+  border-top: none;
+  border-right: none;
+}
+
+.omni-tooltip[data-pos="left"]::before {
+  right: -5px;
+  top: calc(var(--tip-arrow-y, 50%) - 4px);
+  border-bottom: none;
+  border-left: none;
+}
+
+/* ==========================================================================
    Reduced Motion (MO10 compliance)
    ========================================================================== */
 

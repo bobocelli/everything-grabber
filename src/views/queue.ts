@@ -85,8 +85,8 @@ export function renderQueueView(state: QueueViewState, t: Messages): string {
     (j) => j.state === "done" || j.state === "error" || j.state === "cancelled",
   );
 
-  const filterBtn = (id: QueueFilter, label: string, count: number) => `
-    <button type="button" class="btn-subtle ${state.filter === id ? "active" : ""}" data-queue-filter="${id}">
+  const filterBtn = (id: QueueFilter, label: string, count: number, tip: string) => `
+    <button type="button" class="btn-subtle ${state.filter === id ? "active" : ""}" data-queue-filter="${id}" data-tip="${escapeHtml(tip)}">
       <span>${escapeHtml(label)}</span>
       <span class="mono tabular" style="opacity:0.75;">${count}</span>
     </button>
@@ -132,16 +132,16 @@ export function renderQueueView(state: QueueViewState, t: Messages): string {
   return `
     <div class="filter-bar">
       <div class="filter-pills" role="group" aria-label="Queue filters">
-        ${filterBtn("all", t.queue.filterAll, counts.all)}
-        ${filterBtn("active", t.queue.filterActive, counts.active)}
-        ${filterBtn("done", t.queue.filterDone, counts.done)}
-        ${filterBtn("error", t.queue.filterError, counts.error)}
+        ${filterBtn("all", t.queue.filterAll, counts.all, t.tips.queueFilterAll)}
+        ${filterBtn("active", t.queue.filterActive, counts.active, t.tips.queueFilterActive)}
+        ${filterBtn("done", t.queue.filterDone, counts.done, t.tips.queueFilterDone)}
+        ${filterBtn("error", t.queue.filterError, counts.error, t.tips.queueFilterError)}
       </div>
       <div style="display:flex;gap:8px;">
-        <button type="button" class="btn-subtle danger" id="btn-stop-all" ${counts.active > 0 ? "" : "disabled"}>
+        <button type="button" class="btn-subtle danger" id="btn-stop-all" data-tip="${escapeHtml(t.tips.queueStopAll)}" ${counts.active > 0 ? "" : "disabled"}>
           ${icons.stop(13)} ${escapeHtml(t.queue.stopAll)}
         </button>
-        <button type="button" class="btn-subtle" id="btn-clear-finished" ${hasFinished ? "" : "disabled"}>
+        <button type="button" class="btn-subtle" id="btn-clear-finished" data-tip="${escapeHtml(t.tips.queueClearFinished)}" ${hasFinished ? "" : "disabled"}>
           ${icons.trash(13)} ${escapeHtml(t.queue.clearFinished)}
         </button>
       </div>

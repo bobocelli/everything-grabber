@@ -101,7 +101,7 @@ export function renderJobCard(
       ? `<div class="job-error-box">
            ${icons.alert(15)}
            <span style="flex:1;">${escapeHtml(job.error)}</span>
-           <button type="button" class="btn-subtle" data-action="copy-error" data-job-id="${job.id}" style="height:24px;padding:0 8px;font-size:11px;flex-shrink:0;">${icons.copy(12)} ${escapeHtml(t.queue.copyError)}</button>
+           <button type="button" class="btn-subtle" data-action="copy-error" data-job-id="${job.id}" data-tip="${escapeHtml(t.tips.jobCopyError)}" style="height:24px;padding:0 8px;font-size:11px;flex-shrink:0;">${icons.copy(12)} ${escapeHtml(t.queue.copyError)}</button>
          </div>`
       : "";
 
@@ -111,7 +111,7 @@ export function renderJobCard(
            <span>${escapeHtml(t.queue.logs)} (${job.logs.length})</span>
            ${
              job.logs.length > 0
-               ? `<button type="button" class="btn-subtle" data-action="copy-logs" data-job-id="${job.id}" style="height:24px;padding:0 8px;font-size:11px;">${icons.copy(12)} ${escapeHtml(t.queue.copyLogs)}</button>`
+               ? `<button type="button" class="btn-subtle" data-action="copy-logs" data-job-id="${job.id}" data-tip="${escapeHtml(t.tips.jobCopyLogs)}" style="height:24px;padding:0 8px;font-size:11px;">${icons.copy(12)} ${escapeHtml(t.queue.copyLogs)}</button>`
                : ""
            }
          </div>
@@ -122,29 +122,29 @@ export function renderJobCard(
   const actions: string[] = [];
   if (isActive) {
     actions.push(
-      `<button type="button" class="btn-icon danger" data-action="cancel-job" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.stop)}" title="${escapeHtml(t.queue.stop)}">${icons.stop(14)}</button>`,
+      `<button type="button" class="btn-icon danger" data-action="cancel-job" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.stop)}" data-tip="${escapeHtml(t.tips.jobStop)}">${icons.stop(14)}</button>`,
     );
   }
   if (job.state === "error" || job.state === "cancelled") {
     actions.push(
-      `<button type="button" class="btn-icon" data-action="retry-job" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.retry)}" title="${escapeHtml(t.queue.retry)}">${icons.retry(14)}</button>`,
+      `<button type="button" class="btn-icon" data-action="retry-job" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.retry)}" data-tip="${escapeHtml(t.tips.jobRetry)}">${icons.retry(14)}</button>`,
     );
   }
   if (job.state === "done" && job.destination) {
     actions.push(
-      `<button type="button" class="btn-icon" data-action="open-job-folder" data-path="${escapeHtml(job.destination)}" aria-label="${escapeHtml(t.queue.openFolder)}" title="${escapeHtml(t.queue.openFolder)}">${icons.folder(14)}</button>`,
+      `<button type="button" class="btn-icon" data-action="open-job-folder" data-path="${escapeHtml(job.destination)}" aria-label="${escapeHtml(t.queue.openFolder)}" data-tip="${escapeHtml(t.tips.jobOpenFolder)}">${icons.folder(14)}</button>`,
     );
   }
   if (!opts.compact) {
     actions.push(
-      `<button type="button" class="btn-icon" data-action="copy-link" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.copyLink)}" title="${escapeHtml(t.queue.copyLink)}">${icons.link(14)}</button>`,
+      `<button type="button" class="btn-icon" data-action="copy-link" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.copyLink)}" data-tip="${escapeHtml(t.tips.jobCopyLink)}">${icons.link(14)}</button>`,
     );
     actions.push(
-      `<button type="button" class="btn-icon ${opts.expandedLogs ? "active" : ""}" data-action="toggle-logs" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.logs)}" title="${escapeHtml(t.queue.logs)}" aria-expanded="${opts.expandedLogs}">${icons.terminal(14)}</button>`,
+      `<button type="button" class="btn-icon ${opts.expandedLogs ? "active" : ""}" data-action="toggle-logs" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.logs)}" data-tip="${escapeHtml(t.tips.jobLogs)}" aria-expanded="${opts.expandedLogs}">${icons.terminal(14)}</button>`,
     );
     if (!isActive) {
       actions.push(
-        `<button type="button" class="btn-icon danger" data-action="remove-job" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.remove)}" title="${escapeHtml(t.queue.remove)}">${icons.trash(14)}</button>`,
+        `<button type="button" class="btn-icon danger" data-action="remove-job" data-job-id="${job.id}" aria-label="${escapeHtml(t.queue.remove)}" data-tip="${escapeHtml(t.tips.jobRemove)}">${icons.trash(14)}</button>`,
       );
     }
   }

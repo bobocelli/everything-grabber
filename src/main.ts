@@ -14,6 +14,8 @@ import type {
   ViewId,
 } from "./types";
 import { icons } from "./ui/icons";
+import { humanizeError } from "./ui/errors";
+import { hideTooltip, initTooltips } from "./ui/tooltip";
 import {
   applyTheme,
   defaultFormatForMode,
@@ -61,6 +63,7 @@ interface AppState {
   formats: string[];
   engines: EngineStatus[];
   engineProgress: Map<string, EngineInstallProgress>;
+  enginesUpToDate: Set<string>;
   jobs: QueueJob[];
   stats: StatsSnapshot;
   apiStatus: ApiStatus;
@@ -113,6 +116,7 @@ const state: AppState = {
   formats: [],
   engines: [],
   engineProgress: new Map(),
+  enginesUpToDate: new Set(),
   jobs: [],
   stats: {
     totals: { video: 0, gif: 0, picture: 0, audio: 0, other: 0, bytes: 0, files: 0 },
@@ -142,7 +146,7 @@ const state: AppState = {
   availableUpdate: null,
   installingUpdate: false,
   picker: createInitialPickerState("Video · Best quality (MP4)"),
-  changelog: createInitialChangelogState("5.1.1"),
+  changelog: createInitialChangelogState("5.1.2"),
   toasts: [],
 };
 
@@ -188,7 +192,8 @@ async function persistConfig(patch: Partial<AppConfig>, silent = false): Promise
       pushToast(currentMessages().settings.savedToast, "ok");
     }
   } catch (err) {
-    pushToast(`${currentMessages().common.errorPrefix} ${String(err)}`, "error");
+    const t = currentMessages();
+    pushToast(`${t.common.errorPrefix} ${humanizeError(err, t.lang)}`, "error");
   }
   renderApp();
 }
@@ -233,6 +238,7 @@ function updateWindowTitle(): void {
 }
 
 async function navigateTo(target: ViewId): Promise<void> {
+  hideTooltip(true);
   state.view = target;
   state.sidebarOpen = false;
   renderApp();
@@ -366,7 +372,9 @@ function syncShellChrome(): void {
   const verEl = document.getElementById("brand-ver");
   if (verEl) {
     verEl.textContent = `v${state.info.version}`;
-    verEl.title = t.changelog.openTooltip;
+    verEl.dataset.tip = t.changelog.openTooltip;
+    verEl.dataset.tipPos = "right";
+    verEl.removeAttribute("title");
   }
 
   const scrim = document.getElementById("sidebar-scrim");
@@ -380,11 +388,19 @@ function syncShellChrome(): void {
     profile: t.nav.profile,
     settings: t.nav.settings,
   };
+  const navTips: Record<ViewId, string> = {
+    home: t.tips.navHome,
+    queue: t.tips.navQueue,
+    profile: t.tips.navProfile,
+    settings: t.tips.navSettings,
+  };
   document.querySelectorAll<HTMLButtonElement>("[data-shell-nav]").forEach((btn) => {
     const id = btn.dataset.shellNav as ViewId;
     const isAct = state.view === id;
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-current", isAct ? "page" : "false");
+    btn.dataset.tip = navTips[id];
+    btn.dataset.tipPos = "right";
     const lbl = btn.querySelector<HTMLElement>("[data-nav-label]");
     if (lbl) lbl.textContent = labels[id];
   });
@@ -406,13 +422,24 @@ function syncShellChrome(): void {
   const previewBadge = document.getElementById("sidebar-preview-badge");
   if (previewBadge) previewBadge.textContent = t.nav.previewBadge;
 
+  const dlBtn = document.getElementById("btn-sidebar-downloads");
+  if (dlBtn) {
+    dlBtn.dataset.tip = t.tips.sidebarDownloads;
+    dlBtn.dataset.tipPos = "right";
+  }
   const dlLabel = document.getElementById("sidebar-downloads-label");
   if (dlLabel) dlLabel.textContent = t.nav.openDownloads;
 
   const extChip = document.getElementById("sidebar-ext-chip");
   const extDot = document.getElementById("sidebar-ext-dot");
   const extLabel = document.getElementById("sidebar-ext-label");
-  if (extChip) extChip.title = `127.0.0.1:${state.apiStatus.port || 8787}`;
+  if (extChip) {
+    extChip.removeAttribute("title");
+    extChip.dataset.tip = extOnline
+      ? t.tips.sidebarExtOnline(state.apiStatus.port || 8787)
+      : t.tips.sidebarExtOffline;
+    extChip.dataset.tipPos = "right";
+  }
   if (extDot) extDot.className = `status-dot ${extOnline ? "ok" : "warn"}`;
   if (extLabel) extLabel.textContent = extOnline ? t.nav.extensionReady : t.nav.extensionOffline;
 
@@ -553,6 +580,7 @@ function renderApp(): void {
         formats: state.formats,
         engines: state.engines,
         engineProgress: state.engineProgress,
+        enginesUpToDate: state.enginesUpToDate,
         apiStatus: state.apiStatus,
         cleaningLeftovers: state.cleaningLeftovers,
         updaterConfigured: state.updaterConfigured,
@@ -644,7 +672,7 @@ async function openPickerForUrl(
       ...state.picker,
       loading: false,
       result: null,
-      error: String(err),
+      error: humanizeError(err, currentMessages().lang),
     };
   }
   syncPickerDialog();
@@ -690,7 +718,7 @@ async function runInstallAvailableUpdate(): Promise<void> {
     await state.availableUpdate.downloadAndInstall();
   } catch (err) {
     state.installingUpdate = false;
-    pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+    pushToast(`${t.common.errorPrefix} ${humanizeError(err, t.lang)}`, "error");
     renderApp();
   }
 }
@@ -1196,8 +1224,9 @@ function bindEvents(): void {
     for (const eng of missing) {
       try {
         await api.installEngine(eng.id);
+        state.enginesUpToDate.add(eng.id);
       } catch (err) {
-        pushToast(`${eng.name}: ${String(err)}`, "error");
+        pushToast(`${eng.name}: ${humanizeError(err, currentMessages().lang)}`, "error");
       }
     }
     state.engines = await api.listEngines();
@@ -1319,7 +1348,8 @@ function bindEvents(): void {
         pushToast(t.settings.cleanupEmpty, "info");
       }
     } catch (err) {
-      pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+      const msg = currentMessages();
+      pushToast(`${msg.common.errorPrefix} ${humanizeError(err, msg.lang)}`, "error");
     } finally {
       state.cleaningLeftovers = false;
       renderApp();
@@ -1339,6 +1369,7 @@ function bindEvents(): void {
       (e) => e.canAutoInstall && (e.available || e.required),
     );
     const updatedNames: string[] = [];
+    const failedNames: string[] = [];
     for (const eng of updatable) {
       state.engineProgress.set(eng.id, {
         engineId: eng.id,
@@ -1350,27 +1381,35 @@ function bindEvents(): void {
       try {
         const res = await api.updateEngineIfNeeded(eng.id);
         state.engineProgress.delete(eng.id);
+        state.enginesUpToDate.add(eng.id);
         if (res.updated) updatedNames.push(res.status.name);
       } catch (err) {
+        failedNames.push(eng.name);
+        state.enginesUpToDate.delete(eng.id);
         state.engineProgress.set(eng.id, {
           engineId: eng.id,
           stage: "error",
           percent: null,
-          message: String(err),
+          message: humanizeError(err, currentMessages().lang),
         });
       }
     }
     state.engines = await api.listEngines(false, true);
     const msg = currentMessages();
+    if (failedNames.length > 0) {
+      pushToast(msg.settings.enginesUpdatePartialError(failedNames.join(", ")), "error");
+    }
     if (updatedNames.length > 0) {
       pushToast(msg.settings.enginesUpdatedList(updatedNames.join(", ")), "ok");
-    } else {
+    } else if (failedNames.length === 0) {
       pushToast(msg.settings.enginesAllUpToDate, "info");
     }
     if (state.view === "settings") renderApp();
   });
 
   document.getElementById("set-refresh-engines")?.addEventListener("click", async () => {
+    state.enginesUpToDate.clear();
+    state.engineProgress.clear();
     state.engines = await api.listEngines(false, true);
     renderApp();
   });
@@ -1379,6 +1418,8 @@ function bindEvents(): void {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.engineInstall;
       if (!id) return;
+      const existing = state.engines.find((e) => e.id === id);
+      const wasAvailable = existing?.available ?? false;
       state.engineProgress.set(id, {
         engineId: id,
         stage: "starting",
@@ -1387,17 +1428,34 @@ function bindEvents(): void {
       });
       renderApp();
       try {
-        await api.installEngine(id);
-        state.engineProgress.delete(id);
+        if (wasAvailable) {
+          const res = await api.updateEngineIfNeeded(id);
+          state.engineProgress.delete(id);
+          state.enginesUpToDate.add(id);
+          const msg = currentMessages();
+          if (res.updated) {
+            pushToast(msg.settings.engineUpdatedToast(res.status.name), "ok");
+          } else {
+            pushToast(msg.settings.engineUpToDateToast(res.status.name), "info");
+          }
+        } else {
+          const st = await api.installEngine(id);
+          state.engineProgress.delete(id);
+          state.enginesUpToDate.add(id);
+          pushToast(currentMessages().settings.engineUpdatedToast(st.name), "ok");
+        }
       } catch (err) {
+        const friendly = humanizeError(err, currentMessages().lang);
+        state.enginesUpToDate.delete(id);
         state.engineProgress.set(id, {
           engineId: id,
           stage: "error",
           percent: null,
-          message: String(err),
+          message: friendly,
         });
+        pushToast(`${existing?.name ?? id}: ${friendly}`, "error");
       }
-      state.engines = await api.listEngines();
+      state.engines = await api.listEngines(false, true);
       renderApp();
     });
   });
@@ -1419,6 +1477,7 @@ function bindEvents(): void {
       if (!id) return;
       await api.uninstallEngine(id);
       state.engineProgress.delete(id);
+      state.enginesUpToDate.delete(id);
       state.engines = await api.listEngines();
       renderApp();
     });
@@ -1449,7 +1508,8 @@ function bindEvents(): void {
       state.config.autostart = enabled;
       pushToast(t.settings.savedToast, "ok");
     } catch (err) {
-      pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+      const msg = currentMessages();
+      pushToast(`${msg.common.errorPrefix} ${humanizeError(err, msg.lang)}`, "error");
     }
     renderApp();
   });
@@ -1467,7 +1527,8 @@ function bindEvents(): void {
         pushToast(msg.settings.appUpToDate, "info");
       }
     } catch (err) {
-      pushToast(`${t.common.errorPrefix} ${String(err)}`, "error");
+      const msg = currentMessages();
+      pushToast(`${msg.common.errorPrefix} ${humanizeError(err, msg.lang)}`, "error");
     } finally {
       state.checkingUpdate = false;
       renderApp();
@@ -1506,6 +1567,7 @@ async function bootstrap(): Promise<void> {
   state.ready = true;
 
   applyTheme(config.theme);
+  initTooltips();
   renderApp();
 
   // Background hydration: API status + parallel engine version probe (stats stay lazy)
@@ -1622,7 +1684,17 @@ async function bootstrap(): Promise<void> {
   });
 
   await api.onEngineInstallProgress((prog) => {
-    state.engineProgress.set(prog.engineId, prog);
+    if (prog.stage === "error") {
+      state.engineProgress.set(prog.engineId, {
+        ...prog,
+        message: humanizeError(prog.message, currentMessages().lang),
+      });
+    } else if (prog.stage === "done") {
+      state.engineProgress.delete(prog.engineId);
+      state.enginesUpToDate.add(prog.engineId);
+    } else {
+      state.engineProgress.set(prog.engineId, prog);
+    }
     if (prog.stage === "done" || prog.stage === "cancelled") {
       void api.listEngines(false, true).then((list) => {
         state.engines = list;
