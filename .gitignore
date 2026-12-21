@@ -8,3 +8,9 @@ __pycache__/
 *.ytdl
 .DS_Store
 Thumbs.db
+
+# Tauri / Vite / Node / Rust
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/

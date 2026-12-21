@@ -1,0 +1,1060 @@
+use crate::config::ConfigStore;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineStatus {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub required: bool,
+    pub available: bool,
+    pub source: String, // "custom" | "managed" | "system" | "missing"
+    pub path: Option<String>,
+    pub version: Option<String>,
+    pub installing: bool,
+    pub can_auto_install: bool,
+    pub can_uninstall: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineInstallProgress {
+    pub engine_id: String,
+    pub stage: String, // "starting" | "downloading" | "extracting" | "verifying" | "done" | "error" | "cancelled"
+    pub percent: Option<u8>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedEngine {
+    pub path: PathBuf,
+    pub source: &'static str,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct EngineSpec {
+    id: &'static str,
+    name: &'static str,
+    description: &'static str,
+    binary: &'static str,
+    version_args: &'static [&'static str],
+    required: bool,
+    brew_pkg: Option<&'static str>,
+}
+
+const ENGINE_SPECS: &[EngineSpec] = &[
+    EngineSpec {
+        id: "yt-dlp",
+        name: "yt-dlp",
+        description: "Video & audio engine (YouTube + 1,800 sites)",
+        binary: "yt-dlp",
+        version_args: &["--version"],
+        required: true,
+        brew_pkg: Some("yt-dlp"),
+    },
+    EngineSpec {
+        id: "gallery-dl",
+        name: "gallery-dl",
+        description: "Image & gallery engine (X, Instagram, albums)",
+        binary: "gallery-dl",
+        version_args: &["--version"],
+        required: true,
+        brew_pkg: Some("gallery-dl"),
+    },
+    EngineSpec {
+        id: "ffmpeg",
+        name: "FFmpeg",
+        description: "Muxing, audio extraction & media probing (ffmpeg + ffprobe)",
+        binary: "ffmpeg",
+        version_args: &["-version"],
+        required: true,
+        brew_pkg: Some("ffmpeg"),
+    },
+    EngineSpec {
+        id: "aria2c",
+        name: "aria2c",
+        description: "Turbo multi-connection downloader",
+        binary: "aria2c",
+        version_args: &["--version"],
+        required: false,
+        brew_pkg: Some("aria2"),
+    },
+    EngineSpec {
+        id: "deno",
+        name: "Deno",
+        description: "Optional JS runtime for YouTube challenges",
+        binary: "deno",
+        version_args: &["--version"],
+        required: false,
+        brew_pkg: Some("deno"),
+    },
+];
+
+static GLOBAL_MANAGER: OnceLock<Arc<EngineManager>> = OnceLock::new();
+
+pub fn init_global_manager(mgr: Arc<EngineManager>) {
+    let _ = GLOBAL_MANAGER.set(mgr);
+}
+
+pub fn global_manager() -> Option<Arc<EngineManager>> {
+    GLOBAL_MANAGER.get().cloned()
+}
+
+fn find_spec(id: &str) -> Option<&'static EngineSpec> {
+    ENGINE_SPECS.iter().find(|s| s.id == id)
+}
+
+pub fn binary_filename(base: &str) -> String {
+    if cfg!(target_os = "windows") && !base.ends_with(".exe") {
+        format!("{base}.exe")
+    } else {
+        base.to_string()
+    }
+}
+
+struct ActiveInstall {
+    cancel: Arc<AtomicBool>,
+    child_pid: Arc<Mutex<Option<u32>>>,
+}
+
+pub struct EngineManager {
+    bin_dir: PathBuf,
+    config: Arc<ConfigStore>,
+    active: Mutex<HashMap<String, ActiveInstall>>,
+}
+
+impl EngineManager {
+    pub fn new(app_data_dir: PathBuf, config: Arc<ConfigStore>) -> Self {
+        let bin_dir = app_data_dir.join("bin");
+        let _ = fs::create_dir_all(&bin_dir);
+        Self {
+            bin_dir,
+            config,
+            active: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn bin_dir(&self) -> &Path {
+        &self.bin_dir
+    }
+
+    pub fn managed_binary_path(&self, binary_base: &str) -> PathBuf {
+        self.bin_dir.join(binary_filename(binary_base))
+    }
+
+    fn custom_path_for(&self, id: &str) -> Option<PathBuf> {
+        let cfg = self.config.get();
+        cfg.engine_paths
+            .get(id)
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+    }
+
+    pub fn resolve(&self, id: &str) -> Option<ResolvedEngine> {
+        let spec = find_spec(id)?;
+
+        if let Some(custom) = self.custom_path_for(id) {
+            if custom.is_file() {
+                return Some(ResolvedEngine {
+                    path: custom,
+                    source: "custom",
+                });
+            }
+        }
+
+        let managed = self.managed_binary_path(spec.binary);
+        if managed.is_file() {
+            return Some(ResolvedEngine {
+                path: managed,
+                source: "managed",
+            });
+        }
+
+        if let Some(sys) = resolve_system_binary(spec.binary) {
+            return Some(ResolvedEngine {
+                path: sys,
+                source: "system",
+            });
+        }
+
+        None
+    }
+
+    pub fn resolve_ffprobe(&self) -> Option<PathBuf> {
+        if let Some(ffmpeg) = self.resolve("ffmpeg") {
+            if let Some(parent) = ffmpeg.path.parent() {
+                let sibling = parent.join(binary_filename("ffprobe"));
+                if sibling.is_file() {
+                    return Some(sibling);
+                }
+            }
+        }
+        let managed = self.managed_binary_path("ffprobe");
+        if managed.is_file() {
+            return Some(managed);
+        }
+        resolve_system_binary("ffprobe")
+    }
+
+    pub fn list_statuses(&self) -> Vec<EngineStatus> {
+        ENGINE_SPECS
+            .iter()
+            .map(|spec| {
+                let resolved = self.resolve(spec.id);
+                let installing = self.is_installing(spec.id);
+                let (available, source, path, version) = match resolved {
+                    Some(res) => {
+                        let ver = probe_version(&res.path, spec.version_args);
+                        (
+                            true,
+                            res.source.to_string(),
+                            Some(res.path.to_string_lossy().to_string()),
+                            ver,
+                        )
+                    }
+                    None => (false, "missing".to_string(), None, None),
+                };
+                let managed_exists = self.managed_binary_path(spec.binary).is_file();
+                EngineStatus {
+                    id: spec.id.to_string(),
+                    name: spec.name.to_string(),
+                    description: spec.description.to_string(),
+                    required: spec.required,
+                    available,
+                    source,
+                    path,
+                    version,
+                    installing,
+                    can_auto_install: supports_auto_install(spec),
+                    can_uninstall: managed_exists,
+                }
+            })
+            .collect()
+    }
+
+    pub fn set_custom_path(&self, id: &str, path: Option<String>) -> Result<EngineStatus, String> {
+        let spec = find_spec(id).ok_or_else(|| format!("Unknown engine: {id}"))?;
+        let trimmed = path.unwrap_or_default().trim().to_string();
+
+        if !trimmed.is_empty() {
+            let p = Path::new(&trimmed);
+            if !p.is_file() {
+                return Err(format!("Executable not found: {trimmed}"));
+            }
+            if probe_version(p, spec.version_args).is_none() {
+                return Err(format!(
+                    "File exists but failed version check for {}: {trimmed}",
+                    spec.name
+                ));
+            }
+        }
+
+        self.config.update(|cfg| {
+            if trimmed.is_empty() {
+                cfg.engine_paths.remove(id);
+            } else {
+                cfg.engine_paths.insert(id.to_string(), trimmed.clone());
+            }
+        })?;
+
+        self.list_statuses()
+            .into_iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| format!("Engine not found: {id}"))
+    }
+
+    pub fn uninstall_managed(&self, id: &str) -> Result<EngineStatus, String> {
+        let spec = find_spec(id).ok_or_else(|| format!("Unknown engine: {id}"))?;
+        if self.is_installing(id) {
+            return Err(format!("{} is currently installing.", spec.name));
+        }
+
+        let main_bin = self.managed_binary_path(spec.binary);
+        if main_bin.is_file() {
+            fs::remove_file(&main_bin)
+                .map_err(|e| format!("Failed to remove {}: {e}", main_bin.display()))?;
+        }
+        if spec.id == "ffmpeg" {
+            let probe_bin = self.managed_binary_path("ffprobe");
+            if probe_bin.is_file() {
+                let _ = fs::remove_file(probe_bin);
+            }
+        }
+
+        self.list_statuses()
+            .into_iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| format!("Engine not found: {id}"))
+    }
+
+    pub fn is_installing(&self, id: &str) -> bool {
+        self.active
+            .lock()
+            .map(|m| m.contains_key(id))
+            .unwrap_or(false)
+    }
+
+    fn register_install(&self, id: &str) -> Result<(Arc<AtomicBool>, Arc<Mutex<Option<u32>>>), String> {
+        let mut map = self
+            .active
+            .lock()
+            .map_err(|_| "Install lock poisoned".to_string())?;
+        if map.contains_key(id) {
+            return Err(format!("Engine '{id}' is already installing."));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        let child_pid = Arc::new(Mutex::new(None));
+        map.insert(
+            id.to_string(),
+            ActiveInstall {
+                cancel: Arc::clone(&cancel),
+                child_pid: Arc::clone(&child_pid),
+            },
+        );
+        Ok((cancel, child_pid))
+    }
+
+    fn unregister_install(&self, id: &str) {
+        if let Ok(mut map) = self.active.lock() {
+            map.remove(id);
+        }
+    }
+
+    pub fn cancel_install(&self, id: &str) -> bool {
+        if let Ok(map) = self.active.lock() {
+            if let Some(active) = map.get(id) {
+                active.cancel.store(true, Ordering::SeqCst);
+                if let Ok(pid_guard) = active.child_pid.lock() {
+                    if let Some(pid) = *pid_guard {
+                        kill_process(pid);
+                    }
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn cancel_all(&self) {
+        if let Ok(map) = self.active.lock() {
+            for active in map.values() {
+                active.cancel.store(true, Ordering::SeqCst);
+                if let Ok(pid_guard) = active.child_pid.lock() {
+                    if let Some(pid) = *pid_guard {
+                        kill_process(pid);
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn install_engine<F>(&self, id: &str, mut on_progress: F) -> Result<EngineStatus, String>
+    where
+        F: FnMut(EngineInstallProgress),
+    {
+        let spec = find_spec(id).ok_or_else(|| format!("Unknown engine: {id}"))?;
+        let (cancel, child_pid) = self.register_install(id)?;
+
+        on_progress(EngineInstallProgress {
+            engine_id: id.to_string(),
+            stage: "starting".to_string(),
+            percent: Some(0),
+            message: format!("Preparing {}...", spec.name),
+        });
+
+        let result = self.install_engine_inner(spec, &cancel, &child_pid, &mut on_progress);
+        self.unregister_install(id);
+
+        match result {
+            Ok(()) => {
+                on_progress(EngineInstallProgress {
+                    engine_id: id.to_string(),
+                    stage: "verifying".to_string(),
+                    percent: Some(96),
+                    message: format!("Verifying {}...", spec.name),
+                });
+                let status = self
+                    .list_statuses()
+                    .into_iter()
+                    .find(|s| s.id == id)
+                    .ok_or_else(|| format!("Engine not found: {id}"))?;
+                if !status.available {
+                    let err = format!("{} finished installing but could not be found.", spec.name);
+                    on_progress(EngineInstallProgress {
+                        engine_id: id.to_string(),
+                        stage: "error".to_string(),
+                        percent: None,
+                        message: err.clone(),
+                    });
+                    return Err(err);
+                }
+                on_progress(EngineInstallProgress {
+                    engine_id: id.to_string(),
+                    stage: "done".to_string(),
+                    percent: Some(100),
+                    message: format!(
+                        "{} ready{}",
+                        spec.name,
+                        status
+                            .version
+                            .as_deref()
+                            .map(|v| format!(" ({v})"))
+                            .unwrap_or_default()
+                    ),
+                });
+                Ok(status)
+            }
+            Err(err) => {
+                let stage = if cancel.load(Ordering::SeqCst) {
+                    "cancelled"
+                } else {
+                    "error"
+                };
+                on_progress(EngineInstallProgress {
+                    engine_id: id.to_string(),
+                    stage: stage.to_string(),
+                    percent: None,
+                    message: err.clone(),
+                });
+                Err(err)
+            }
+        }
+    }
+
+    fn install_engine_inner<F>(
+        &self,
+        spec: &EngineSpec,
+        cancel: &Arc<AtomicBool>,
+        child_pid: &Arc<Mutex<Option<u32>>>,
+        on_progress: &mut F,
+    ) -> Result<(), String>
+    where
+        F: FnMut(EngineInstallProgress),
+    {
+        fs::create_dir_all(&self.bin_dir)
+            .map_err(|e| format!("Failed to create bin directory: {e}"))?;
+
+        if let Some(plan) = portable_download_plan(spec.id)? {
+            return self.execute_download_plan(spec, plan, cancel, child_pid, on_progress);
+        }
+
+        #[cfg(target_os = "macos")]
+        if let Some(pkg) = spec.brew_pkg {
+            return install_via_homebrew(spec.id, pkg, cancel, child_pid, on_progress);
+        }
+
+        Err(format!(
+            "Automatic install is not available for {} on this platform. Set a custom path in Settings.",
+            spec.name
+        ))
+    }
+
+    fn execute_download_plan<F>(
+        &self,
+        spec: &EngineSpec,
+        plan: DownloadPlan,
+        cancel: &Arc<AtomicBool>,
+        child_pid: &Arc<Mutex<Option<u32>>>,
+        on_progress: &mut F,
+    ) -> Result<(), String>
+    where
+        F: FnMut(EngineInstallProgress),
+    {
+        match plan {
+            DownloadPlan::DirectBinary { url, target_name } => {
+                let dest = self.bin_dir.join(&target_name);
+                let tmp = self.bin_dir.join(format!("{target_name}.download"));
+                let _ = fs::remove_file(&tmp);
+
+                download_with_curl(spec.id, &url, &tmp, cancel, child_pid, on_progress)?;
+                set_executable_permissions(&tmp)?;
+                replace_file(&tmp, &dest)?;
+                Ok(())
+            }
+            DownloadPlan::ZipBinaries { url, binaries } => {
+                let archive = self.bin_dir.join(format!("{}.zip.download", spec.id));
+                let _ = fs::remove_file(&archive);
+
+                download_with_curl(spec.id, &url, &archive, cancel, child_pid, on_progress)?;
+
+                on_progress(EngineInstallProgress {
+                    engine_id: spec.id.to_string(),
+                    stage: "extracting".to_string(),
+                    percent: Some(90),
+                    message: format!("Extracting {}...", spec.name),
+                });
+
+                let wanted: Vec<&str> = binaries.iter().map(String::as_str).collect();
+                let res = extract_binaries_from_zip(&archive, &self.bin_dir, &wanted);
+                let _ = fs::remove_file(&archive);
+                let extracted = res?;
+                for bin_path in extracted {
+                    set_executable_permissions(&bin_path)?;
+                }
+                Ok(())
+            }
+            DownloadPlan::MultiZipBinaries(items) => {
+                let total = items.len().max(1);
+                for (idx, (url, bin_name)) in items.into_iter().enumerate() {
+                    let archive = self.bin_dir.join(format!("{}-{idx}.zip.download", spec.id));
+                    let _ = fs::remove_file(&archive);
+
+                    download_with_curl(spec.id, &url, &archive, cancel, child_pid, on_progress)?;
+                    on_progress(EngineInstallProgress {
+                        engine_id: spec.id.to_string(),
+                        stage: "extracting".to_string(),
+                        percent: Some(((idx + 1) * 90 / total) as u8),
+                        message: format!("Extracting {bin_name}..."),
+                    });
+                    let extracted = extract_binaries_from_zip(&archive, &self.bin_dir, &[bin_name.as_str()]);
+                    let _ = fs::remove_file(&archive);
+                    for bin_path in extracted? {
+                        set_executable_permissions(&bin_path)?;
+                    }
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+enum DownloadPlan {
+    DirectBinary { url: String, target_name: String },
+    ZipBinaries { url: String, binaries: Vec<String> },
+    MultiZipBinaries(Vec<(String, String)>),
+}
+
+fn supports_auto_install(spec: &EngineSpec) -> bool {
+    if cfg!(target_os = "windows") {
+        matches!(spec.id, "yt-dlp" | "gallery-dl" | "ffmpeg" | "aria2c" | "deno")
+    } else if cfg!(target_os = "macos") {
+        matches!(spec.id, "yt-dlp" | "ffmpeg" | "deno")
+            || (spec.brew_pkg.is_some() && find_brew().is_some())
+    } else {
+        matches!(spec.id, "yt-dlp" | "gallery-dl" | "deno")
+    }
+}
+
+fn portable_download_plan(id: &str) -> Result<Option<DownloadPlan>, String> {
+    match (id, std::env::consts::OS, std::env::consts::ARCH) {
+        // yt-dlp
+        ("yt-dlp", "windows", _) => Ok(Some(DownloadPlan::DirectBinary {
+            url: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe".to_string(),
+            target_name: "yt-dlp.exe".to_string(),
+        })),
+        ("yt-dlp", "macos", _) => Ok(Some(DownloadPlan::DirectBinary {
+            url: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
+                .to_string(),
+            target_name: "yt-dlp".to_string(),
+        })),
+        ("yt-dlp", "linux", _) => Ok(Some(DownloadPlan::DirectBinary {
+            url: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp".to_string(),
+            target_name: "yt-dlp".to_string(),
+        })),
+
+        // gallery-dl
+        ("gallery-dl", "windows", _) => Ok(Some(DownloadPlan::DirectBinary {
+            url: "https://github.com/mikf/gallery-dl/releases/latest/download/gallery-dl.exe"
+                .to_string(),
+            target_name: "gallery-dl.exe".to_string(),
+        })),
+        ("gallery-dl", "linux", _) => Ok(Some(DownloadPlan::DirectBinary {
+            url: "https://github.com/mikf/gallery-dl/releases/latest/download/gallery-dl.bin"
+                .to_string(),
+            target_name: "gallery-dl".to_string(),
+        })),
+
+        // ffmpeg + ffprobe
+        ("ffmpeg", "windows", _) => Ok(Some(DownloadPlan::ZipBinaries {
+            url: "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip".to_string(),
+            binaries: vec!["ffmpeg.exe".to_string(), "ffprobe.exe".to_string()],
+        })),
+        ("ffmpeg", "macos", _) => Ok(Some(DownloadPlan::MultiZipBinaries(vec![
+            (
+                "https://evermeet.cx/ffmpeg/getrelease/zip".to_string(),
+                "ffmpeg".to_string(),
+            ),
+            (
+                "https://evermeet.cx/ffmpeg/getrelease/ffprobe/zip".to_string(),
+                "ffprobe".to_string(),
+            ),
+        ]))),
+
+        // aria2c
+        ("aria2c", "windows", _) => {
+            let url = resolve_github_asset_url("aria2/aria2", "win-64bit", ".zip")?;
+            Ok(Some(DownloadPlan::ZipBinaries {
+                url,
+                binaries: vec!["aria2c.exe".to_string()],
+            }))
+        }
+
+        // deno
+        ("deno", "windows", _) => Ok(Some(DownloadPlan::ZipBinaries {
+            url: "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip".to_string(),
+            binaries: vec!["deno.exe".to_string()],
+        })),
+        ("deno", "macos", "aarch64") => Ok(Some(DownloadPlan::ZipBinaries {
+            url: "https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip".to_string(),
+            binaries: vec!["deno".to_string()],
+        })),
+        ("deno", "macos", _) => Ok(Some(DownloadPlan::ZipBinaries {
+            url: "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-apple-darwin.zip".to_string(),
+            binaries: vec!["deno".to_string()],
+        })),
+        ("deno", "linux", "x86_64") => Ok(Some(DownloadPlan::ZipBinaries {
+            url: "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip".to_string(),
+            binaries: vec!["deno".to_string()],
+        })),
+
+        _ => Ok(None),
+    }
+}
+
+fn resolve_github_asset_url(repo: &str, contains: &str, suffix: &str) -> Result<String, String> {
+    let curl = find_curl().ok_or_else(|| "curl not found on system.".to_string())?;
+    let api_url = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let mut cmd = Command::new(curl);
+    cmd.args([
+        "-fsSL",
+        "-H",
+        "Accept: application/vnd.github+json",
+        "-H",
+        "User-Agent: YTGrab/5.0",
+        &api_url,
+    ]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed to query GitHub releases for {repo}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "GitHub API returned status {} for {repo}",
+            out.status
+        ));
+    }
+
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .map_err(|e| format!("Invalid GitHub API response: {e}"))?;
+    let assets = json
+        .get("assets")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| format!("No release assets found for {repo}"))?;
+
+    for asset in assets {
+        let name = asset.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let dl = asset
+            .get("browser_download_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if name.contains(contains) && name.ends_with(suffix) && !dl.is_empty() {
+            return Ok(dl.to_string());
+        }
+    }
+
+    Err(format!(
+        "No matching release asset (*{contains}*{suffix}) found for {repo}"
+    ))
+}
+
+fn download_with_curl<F>(
+    engine_id: &str,
+    url: &str,
+    dest: &Path,
+    cancel: &Arc<AtomicBool>,
+    child_pid: &Arc<Mutex<Option<u32>>>,
+    on_progress: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(EngineInstallProgress),
+{
+    let curl = find_curl().ok_or_else(|| "curl is not available on this system.".to_string())?;
+    let mut cmd = Command::new(curl);
+    cmd.args([
+        "-fL",
+        "--progress-bar",
+        "--retry",
+        "2",
+        "--connect-timeout",
+        "20",
+        "-o",
+    ])
+    .arg(dest)
+    .arg(url)
+    .stdout(Stdio::null())
+    .stderr(Stdio::piped());
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Failed to start curl: {e}"))?;
+    if let Ok(mut guard) = child_pid.lock() {
+        *guard = Some(child.id());
+    }
+
+    let mut last_pct: Option<u8> = None;
+    if let Some(mut stderr) = child.stderr.take() {
+        let mut buf = [0u8; 256];
+        let mut line = String::new();
+        while let Ok(n) = stderr.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            if cancel.load(Ordering::SeqCst) {
+                let _ = child.kill();
+                break;
+            }
+            let chunk = String::from_utf8_lossy(&buf[..n]);
+            for ch in chunk.chars() {
+                if ch == '\r' || ch == '\n' {
+                    if let Some(pct) = parse_percent_from_line(&line) {
+                        let scaled = (pct as u16 * 88 / 100) as u8;
+                        if last_pct != Some(scaled) {
+                            last_pct = Some(scaled);
+                            on_progress(EngineInstallProgress {
+                                engine_id: engine_id.to_string(),
+                                stage: "downloading".to_string(),
+                                percent: Some(scaled),
+                                message: format!("Downloading... {pct}%"),
+                            });
+                        }
+                    }
+                    line.clear();
+                } else {
+                    line.push(ch);
+                }
+            }
+        }
+    }
+
+    let status = child
+        .wait()
+        .map_err(|e| format!("Failed waiting for curl: {e}"))?;
+    if let Ok(mut guard) = child_pid.lock() {
+        *guard = None;
+    }
+
+    if cancel.load(Ordering::SeqCst) {
+        let _ = fs::remove_file(dest);
+        return Err("Download cancelled.".to_string());
+    }
+    if !status.success() {
+        let _ = fs::remove_file(dest);
+        return Err(format!("Download failed (curl exit status: {status})."));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn install_via_homebrew<F>(
+    engine_id: &str,
+    pkg: &str,
+    cancel: &Arc<AtomicBool>,
+    child_pid: &Arc<Mutex<Option<u32>>>,
+    on_progress: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(EngineInstallProgress),
+{
+    let brew = find_brew().ok_or_else(|| {
+        format!("Homebrew not found. Install {pkg} via Homebrew or set a custom path.")
+    })?;
+    on_progress(EngineInstallProgress {
+        engine_id: engine_id.to_string(),
+        stage: "downloading".to_string(),
+        percent: Some(25),
+        message: format!("Installing {pkg} via Homebrew..."),
+    });
+
+    let mut child = Command::new(brew)
+        .args(["install", pkg])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Failed to start brew: {e}"))?;
+    if let Ok(mut guard) = child_pid.lock() {
+        *guard = Some(child.id());
+    }
+    let status = child
+        .wait()
+        .map_err(|e| format!("Failed waiting for brew: {e}"))?;
+    if let Ok(mut guard) = child_pid.lock() {
+        *guard = None;
+    }
+    if cancel.load(Ordering::SeqCst) {
+        return Err("Install cancelled.".to_string());
+    }
+    if !status.success() {
+        return Err(format!("Homebrew failed installing {pkg} ({status})."));
+    }
+    Ok(())
+}
+
+pub fn extract_binaries_from_zip(
+    archive_path: &Path,
+    dest_dir: &Path,
+    wanted_names: &[&str],
+) -> Result<Vec<PathBuf>, String> {
+    let file = File::open(archive_path)
+        .map_err(|e| format!("Failed to open zip archive {}: {e}", archive_path.display()))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|e| format!("Invalid zip archive {}: {e}", archive_path.display()))?;
+
+    fs::create_dir_all(dest_dir)
+        .map_err(|e| format!("Failed to create destination dir: {e}"))?;
+
+    let mut extracted = Vec::new();
+    for idx in 0..zip.len() {
+        let mut entry = zip
+            .by_index(idx)
+            .map_err(|e| format!("Failed reading zip entry: {e}"))?;
+        if entry.is_dir() {
+            continue;
+        }
+        let Some(file_name) = Path::new(entry.name())
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::to_string)
+        else {
+            continue;
+        };
+        if !wanted_names
+            .iter()
+            .any(|wanted| wanted.eq_ignore_ascii_case(&file_name))
+        {
+            continue;
+        }
+
+        let target = dest_dir.join(&file_name);
+        let tmp = dest_dir.join(format!("{file_name}.extracting"));
+        {
+            let mut out = File::create(&tmp)
+                .map_err(|e| format!("Failed creating {}: {e}", tmp.display()))?;
+            io::copy(&mut entry, &mut out)
+                .map_err(|e| format!("Failed extracting {file_name}: {e}"))?;
+        }
+        replace_file(&tmp, &target)?;
+        extracted.push(target);
+    }
+
+    if extracted.is_empty() {
+        return Err(format!(
+            "None of {:?} found inside archive {}",
+            wanted_names,
+            archive_path.display()
+        ));
+    }
+    Ok(extracted)
+}
+
+fn replace_file(tmp: &Path, dest: &Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    if dest.exists() {
+        let _ = fs::remove_file(dest);
+    }
+    fs::rename(tmp, dest).map_err(|e| {
+        let _ = fs::remove_file(tmp);
+        format!("Failed moving {} to {}: {e}", tmp.display(), dest.display())
+    })
+}
+
+#[cfg(unix)]
+fn set_executable_permissions(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut perms = fs::metadata(path)
+        .map_err(|e| format!("Failed to stat {}: {e}", path.display()))?
+        .permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(path, perms)
+        .map_err(|e| format!("Failed to chmod {}: {e}", path.display()))
+}
+
+#[cfg(not(unix))]
+fn set_executable_permissions(_path: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+fn probe_version(path: &Path, args: &[&str]) -> Option<String> {
+    let mut cmd = Command::new(path);
+    cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let out = cmd.output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = if !out.stdout.is_empty() {
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    } else {
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .map(|l| l.chars().take(80).collect())
+}
+
+fn resolve_system_binary(base: &str) -> Option<PathBuf> {
+    let filename = binary_filename(base);
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join(&filename);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
+        let candidate = Path::new(dir).join(&filename);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+
+    None
+}
+
+fn find_curl() -> Option<PathBuf> {
+    resolve_system_binary("curl")
+}
+
+fn find_brew() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        for p in ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
+            let pb = PathBuf::from(p);
+            if pb.is_file() {
+                return Some(pb);
+            }
+        }
+        resolve_system_binary("brew")
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
+
+fn kill_process(pid: u32) {
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("taskkill");
+        cmd.args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = cmd.status();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+pub fn parse_percent_from_line(line: &str) -> Option<u8> {
+    let idx = line.find('%')?;
+    let prefix = &line[..idx];
+    let num_str: String = prefix
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
+    let val: f32 = num_str.parse().ok()?;
+    Some(val.round().clamp(0.0, 100.0) as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn parses_curl_percent() {
+        assert_eq!(parse_percent_from_line("####     42.6%"), Some(43));
+        assert_eq!(parse_percent_from_line("100.0%"), Some(100));
+        assert_eq!(parse_percent_from_line("no percent"), None);
+    }
+
+    #[test]
+    fn extracts_requested_binaries_from_zip() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("ytgrab-zip-test-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("sample.zip");
+        let out_dir = dir.join("bin");
+
+        {
+            let file = File::create(&zip_path).unwrap();
+            let mut writer = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            writer.start_file("nested/bin/ffmpeg.exe", opts).unwrap();
+            writer.write_all(b"fake-ffmpeg").unwrap();
+            writer.start_file("nested/bin/ffprobe.exe", opts).unwrap();
+            writer.write_all(b"fake-ffprobe").unwrap();
+            writer.start_file("nested/README.txt", opts).unwrap();
+            writer.write_all(b"ignore-me").unwrap();
+            writer.finish().unwrap();
+        }
+
+        let extracted =
+            extract_binaries_from_zip(&zip_path, &out_dir, &["ffmpeg.exe", "ffprobe.exe"])
+                .unwrap();
+        assert_eq!(extracted.len(), 2);
+        assert!(out_dir.join("ffmpeg.exe").is_file());
+        assert!(out_dir.join("ffprobe.exe").is_file());
+        assert!(!out_dir.join("README.txt").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_invalid_custom_engine_path() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("ytgrab-eng-test-{nanos}"));
+        let cfg = Arc::new(ConfigStore::new(dir.join("config.json")));
+        let mgr = EngineManager::new(dir.clone(), cfg);
+
+        let err = mgr
+            .set_custom_path("yt-dlp", Some("/definitely/nonexistent/yt-dlp".to_string()))
+            .unwrap_err();
+        assert!(err.contains("Executable not found"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

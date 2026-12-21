@@ -1,4 +1,0 @@
-yt-dlp[default,curl-cffi]
-gallery-dl
-PySide6-Essentials
-pycryptodomex
